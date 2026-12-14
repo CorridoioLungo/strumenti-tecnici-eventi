@@ -29,10 +29,11 @@ Ogni strumento è **un solo file HTML** che contiene tutto: lo scarichi, lo apri
 | [Piano IP](Piano_IP.html) | Reti e apparati, assegnazione degli IP liberi, controllo di conflitti ed errori, calcolatore di sottorete. |
 | [Calcolatore Art-Net / sACN](Calcolatore_ArtNet_sACN.html) | Universi per LED e pixel, patch automatico dei proiettori, conversione degli indirizzi e stima della banda. |
 
-## Strutture
+## Palchi e strutture
 
 | Strumento | Cosa fa |
 |---|---|
+| [Costruttore Layher 3D](Costruttore_Palchi_3D.html) | Costruisci in 3D palchi, muri e torri Layher: moduli, pedane Event, H20, scale, mensole, greche, putrelle con motori e zavorre. Distinta materiale con il codice colori, vista di montaggio a livelli e verifica indicativa del ribaltamento. Meglio su computer o tablet. |
 | [Costruzione palchi](Costruzione_Palchi.html) | Layher Allround, Layher con travi H20 e Fast Stage: griglia, distinta dei pezzi con i pesi, pianta, basette e carichi indicativi. |
 
 ## Video
