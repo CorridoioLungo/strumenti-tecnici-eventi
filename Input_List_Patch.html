@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input list e patch list</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  td.num { width: 40px; font: 600 14px ui-monospace, Consolas, monospace; color: var(--muted); }
+  td input[type=text] { min-width: 90px; }
+  td input.n { width: 58px; min-width: 58px; font-family: ui-monospace, Consolas, monospace; }
+  td select.mic { min-width: 140px; max-width: 190px; }
+  td.ctl { white-space: nowrap; width: 1%; }
+  td.ctl button { padding: 2px 7px; font-size: 12px; }
+  td.ctl button.fill { border-color: var(--accent); color: var(--accent); }
+  td .bad, td input.bad, td select.bad { border-color: var(--err) !important; background: rgba(224, 106, 95, .14); }
+  th.grp { text-align: center; border-bottom: 0; padding-bottom: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  th.g1, td.g1 { background: rgba(63, 182, 168, .05); }
+  th.g2, td.g2 { background: rgba(224, 160, 74, .05); }
+  .sec { margin-top: 22px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mat { columns: 3 200px; font-size: 14px; }
+  .mat div { break-inside: avoid; padding: 2px 0; }
+  .warnbox { margin-top: 8px; font-size: 13px; }
+  .warnbox div { color: var(--warn); }
+  /* stampa: si stampa solo l'area preparata */
+  #printArea { display: none; }
+  @media print {
+    body.printing main { display: none !important; }
+    body.printing #printArea { display: block !important; }
+    #printArea { color: #000; font: 11px/1.35 system-ui, sans-serif; }
+    #printArea h1 { font-size: 17px; margin: 0 0 2px; }
+    #printArea .meta { color: #333; margin-bottom: 10px; }
+    #printArea h2 { color: #000; font-size: 12px; margin: 14px 0 6px; }
+    #printArea table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #888; border-radius: 0; }
+    #printArea th, #printArea td { border: 1px solid #bbb; padding: 3px 5px; color: #000; font-size: 11px; }
+    #printArea th { background: #eee; }
+    #printArea td.c { text-align: center; }
+    #printArea tr { break-inside: avoid; }
+    #printArea .big { font: 700 12px ui-monospace, Consolas, monospace; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Input list e patch list</h1>
+  <p class="sub">Per eventi con mixer di palco e mixer di sala. La patch fisica (stagebox → mixer di palco) la gestisce il palco, che manda i canali alla sala come flussi (gigaACE, Dante, MADI…). La sala li assegna ai suoi canali come vuole. Ne escono tre stampe: input list completa, patch di palco e patch di sala.</p>
+
+  <div class="card">
+    <div class="row">
+      <label>Evento <input type="text" id="sEvent"></label>
+      <label>Data <input type="date" id="sDate"></label>
+      <label>Luogo <input type="text" id="sVenue"></label>
+    </div>
+    <div class="row">
+      <label>Mixer di palco <input type="text" id="sMon" placeholder="es. A&amp;H S5000 MON"></label>
+      <label>Fonico di palco <input type="text" id="sMonEng"></label>
+      <label>Mixer di sala <input type="text" id="sFoh" placeholder="es. A&amp;H S5000 FOH"></label>
+      <label>Fonico di sala <input type="text" id="sFohEng"></label>
+    </div>
+    <div class="row">
+      <label>Collegamento palco → sala
+        <select id="sLink"><option>gigaACE</option><option>Dante</option><option>MADI</option><option>AES50</option><option>Optocore</option><option>Split analogico</option><option>Altro</option></select></label>
+      <label>Canali del collegamento <input type="number" id="sLinkCh" value="128" min="1" max="1024"></label>
+      <label>Note <input type="text" id="sNotes"></label>
+    </div>
+  </div>
+
+  <div class="bar" style="margin-top:14px">
+    <button id="prAll">Stampa input list</button>
+    <button id="prMon" class="ghost">Stampa patch palco</button>
+    <button id="prFoh" class="ghost">Stampa patch sala</button>
+    <button id="saveFile" class="ghost">Salva file</button>
+    <button id="openFile" class="ghost">Apri file</button>
+    <button id="csvOut" class="ghost">Esporta CSV</button>
+    <button id="csvIn" class="ghost">Importa CSV</button>
+    <button id="clearAll" class="ghost">Nuova lista</button>
+    <span class="note" id="msg"></span>
+  </div>
+
+  <section class="sec">
+    <h2>Stagebox</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Nome</th><th>Modello</th><th>Ingressi</th><th>Uscite</th><th></th></tr></thead>
+      <tbody id="sbRows"></tbody>
+    </table></div>
+    <div class="bar"><button class="ghost small" id="sbAdd">+ Stagebox</button></div>
+  </section>
+
+  <section class="sec">
+    <h2>Ingressi</h2>
+    <div class="presets" style="margin-bottom:8px" id="presets"></div>
+    <div class="scroll"><table>
+      <thead>
+        <tr><th colspan="5"></th><th colspan="3" class="grp g1">Palco</th><th colspan="2" class="grp g2">Sala</th><th colspan="2"></th></tr>
+        <tr><th>#</th><th>Sorgente</th><th>Microfono / DI</th><th>Asta</th><th>48V</th>
+          <th class="g1">Stagebox</th><th class="g1">Socket</th><th class="g1">Ch</th><th class="g2" id="thLink">Flusso</th><th class="g2">Ch</th><th>Note</th><th></th></tr>
+      </thead>
+      <tbody id="inRows"></tbody>
+    </table></div>
+    <div class="bar">
+      <button class="ghost small" id="inAdd">+ Ingresso</button>
+      <span class="note">Riempi in automatico:</span>
+      <button class="ghost small" id="aSock">Socket in ordine</button>
+      <button class="ghost small" id="aMon">Ch palco in ordine</button>
+      <button class="ghost small" id="aLink">Flussi = ch palco</button>
+      <button class="ghost small" id="aFoh">Ch sala = flussi</button>
+    </div>
+    <p class="note" style="margin:0">Il pulsante <b style="color:var(--accent)">↧</b> su una riga riempie la riga sotto con gli stessi stagebox e i numeri successivi (socket, ch palco, flusso, ch sala). Se la riga sotto non c'è, la crea.</p>
+    <div class="warnbox" id="inWarn"></div>
+  </section>
+
+  <section class="sec">
+    <h2>Uscite</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>Mixer</th><th>Mix / nome</th><th>Tipo</th><th>Stagebox</th><th>Socket</th><th>Note</th><th></th></tr></thead>
+      <tbody id="outRows"></tbody>
+    </table></div>
+    <div class="bar"><button class="ghost small" id="outAdd">+ Uscita</button><button class="ghost small" id="aOut">Socket uscite in ordine</button></div>
+    <div class="warnbox" id="outWarn"></div>
+  </section>
+
+  <section class="sec">
+    <h2>Materiale da caricare</h2>
+    <div class="mat" id="mat"></div>
+  </section>
+
+  <details>
+    <summary>Come funziona con due Allen &amp; Heath dLive (S5000)</summary>
+    <ul>
+      <li>Gli stagebox (DX168, DX32) sono collegati al MixRack del palco: è il palco ad avere i preamplificatori, quindi gain e 48V.</li>
+      <li>Sul palco le patch sono due. La prima collega il <b>socket</b> al <b>canale di ingresso</b> del mixer di palco. La seconda (con le tie line) manda il socket all'uscita della scheda gigaACE verso la sala: è la colonna <b>Flusso</b>.</li>
+      <li>In sala si collega il flusso gigaACE in arrivo al <b>canale</b> che si preferisce, e si regola con il trim digitale.</li>
+      <li>Conviene tenere i flussi uguali ai canali di palco (pulsante "Flussi = ch palco"): se un canale cambia, è più semplice ritrovarlo.</li>
+      <li>La stessa logica vale per Dante, MADI e gli altri collegamenti: cambia solo il nome nella colonna Flusso.</li>
+    </ul>
+  </details>
+</main>
+<div id="printArea"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Ridisegna una tabella senza perdere il campo in cui l'utente ha appena cliccato.
+// (Il ridisegno avviene quando si esce da un campo: senza questo, il clic sul campo successivo andava perso.)
+function keepFocus(fn) {
+  setTimeout(() => {
+    const a = document.activeElement; let key = null;
+    if (a && a.dataset && a.dataset.k) {
+      const tr = a.closest('tr'), tb = tr && tr.parentElement;
+      if (tb && tb.id) key = { tb: tb.id, i: [...tb.children].indexOf(tr), k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd };
+    }
+    fn();
+    if (key) {
+      const tr = document.getElementById(key.tb) && document.getElementById(key.tb).children[key.i];
+      const el = tr && tr.querySelector(`[data-k="${key.k}"]`);
+      if (el && el !== document.activeElement) { el.focus(); try { if (key.s != null) el.setSelectionRange(key.s, key.e); } catch (e) {} }
+    }
+  });
+}
+
+// ---------- catalogo microfoni ----------
+const MICS = {
+  'Dinamici voce': ['Shure SM58', 'Shure Beta 58A', 'Shure SM7B', 'Shure KSM8', 'Sennheiser e835', 'Sennheiser e935', 'Sennheiser e945', 'Audix OM5', 'Audix OM7', 'Electro-Voice ND76', 'Electro-Voice ND96', 'Beyerdynamic TG V70d', 'Telefunken M80'],
+  'Condensatori voce': ['Shure Beta 87A', 'Shure KSM9', 'Neumann KMS 104', 'Neumann KMS 105', 'Sennheiser e865', 'Sennheiser e965', 'DPA d:facto 4018', 'AKG C5', 'Audio-Technica AE5400'],
+  'Cassa e basso': ['Shure Beta 91A', 'Shure Beta 52A', 'Sennheiser e901', 'Sennheiser e902', 'Audix D6', 'AKG D112', 'Electro-Voice RE20', 'Electro-Voice N/D868', 'Beyerdynamic TG D71', 'Beyerdynamic M88', 'Sennheiser MD 421', 'Yamaha SKRM-100 Subkick'],
+  'Rullante e tom': ['Shure SM57', 'Shure Beta 57A', 'Shure Beta 98AMP', 'Sennheiser e604', 'Sennheiser e904', 'Sennheiser e905', 'Sennheiser MD 421', 'Audix D2', 'Audix D4', 'Audix i5', 'Beyerdynamic TG D58', 'Beyerdynamic M201', 'Beyerdynamic Opus 88'],
+  'Amplificatori': ['Shure SM57', 'Sennheiser e906', 'Sennheiser e609', 'Sennheiser MD 409', 'Royer R-121', 'Audix i5', 'Beyerdynamic M160'],
+  'Condensatori strumento': ['Neumann KM 184', 'Neumann KM 185', 'AKG C451 B', 'AKG C414', 'AKG C214', 'Shure SM81', 'Shure KSM137', 'Shure Beta 181', 'Rode NT5', 'Audio-Technica AT4050', 'Audio-Technica AT4041', 'Sennheiser e914', 'Neumann TLM 103', 'Neumann U 87 Ai'],
+  'Clip e miniatura': ['DPA 4099', 'DPA 4011', 'DPA 2011', 'DPA 4061', 'AKG C519', 'Shure Beta 98H/C', 'Sennheiser e908', 'Audio-Technica ATM350'],
+  'DI': ['DI attiva', 'DI passiva', 'DI stereo', 'Radial J48', 'Radial ProDI', 'Radial ProD2', 'Radial JDI', 'BSS AR-133', 'Klark Teknik DN100', 'Countryman Type 85'],
+  'Radiomicrofoni': ['Radio palmare', 'Radio archetto', 'Radio lavalier', 'Radio bodypack strumento', 'Shure ULXD2 SM58', 'Shure ULXD2 Beta 58A', 'Shure ULXD2 KSM9', 'Shure QLXD2 SM58', 'Shure Axient AD2', 'Sennheiser EW-DX SKM', 'Sennheiser EW G4 SKM', 'Sennheiser SKM 6000'],
+  'Linea e altro': ['Line', 'Playback', 'Click', 'Talkback', 'Ambient', 'USB / scheda audio', 'Ritorno effetti'],
+};
+const ALL_MICS = new Set(Object.values(MICS).flat());
+const PH_AUTO = /DI attiva|Radial J48|ProDI|AR-133|DN100|Type 85|KM 18|C451|C414|C214|SM81|KSM137|KSM9|KSM8|Beta 87|Beta 91|Beta 98|Beta 181|NT5|AT40|e914|e865|e965|KMS 10|TLM|U 87|DPA|C519|C5\b|AE5400|ATM350|Beta 9|e908|4018/;
+function micSelect(val) {
+  const custom = val && !ALL_MICS.has(val) ? `<option selected>${esc(val)}</option>` : '';
+  return `<select class="mic" data-k="mic"><option value="">—</option>${custom}${Object.entries(MICS).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(m => `<option ${m === val ? 'selected' : ''}>${esc(m)}</option>`).join('')}</optgroup>`).join('')}<option value="__other">Altro… (scrivilo)</option></select>`;
+}
+
+// ---------- dati ----------
+const blank = () => ({ v: 2, show: { event: '', date: '', venue: '', mon: '', monEng: '', foh: '', fohEng: '', link: 'gigaACE', linkCh: 128, notes: '' },
+  sb: [{ name: 'DX1', model: 'DX168', ins: 16, outs: 8 }, { name: 'DX2', model: 'DX168', ins: 16, outs: 8 }], ins: [], outs: [] });
+let D = store.get('il_data', null) || blank();
+function migrate(d) {
+  if (d.v === 2) return d;
+  const b = blank();
+  d.show = Object.assign(b.show, { event: d.show.event, date: d.show.date, venue: d.show.venue, notes: d.show.notes, mon: d.show.desk || '' });
+  d.sb = (d.sb || []).map(s => ({ model: '', ...s }));
+  d.ins = (d.ins || []).map((r, i) => ({ chMon: i + 1, link: '', chFoh: '', ...r }));
+  d.outs = (d.outs || []).map(r => ({ desk: 'Palco', ...r }));
+  d.v = 2; return d;
+}
+D = migrate(D);
+const save = () => store.set('il_data', D);
+const SHOW = { sEvent: 'event', sDate: 'date', sVenue: 'venue', sMon: 'mon', sMonEng: 'monEng', sFoh: 'foh', sFohEng: 'fohEng', sLink: 'link', sLinkCh: 'linkCh', sNotes: 'notes' };
+function loadShow() { for (const [id, k] of Object.entries(SHOW)) $(id).value = D.show[k] ?? ''; $('thLink').textContent = D.show.link === 'Split analogico' ? 'Split' : D.show.link; }
+for (const [id, k] of Object.entries(SHOW)) $(id).addEventListener('input', () => { D.show[k] = $(id).value; save(); if (k === 'link') loadShow(); if (k === 'linkCh') checkAll(); });
+
+// ---------- preset ----------
+const PRESETS = {
+  'Batteria': [['Kick In', 'Shure Beta 91A', 'Nessuna'], ['Kick Out', 'Shure Beta 52A', 'Bassa'], ['Snare Top', 'Shure SM57', 'Bassa'], ['Snare Bottom', 'Shure SM57', 'Bassa'],
+    ['Hi-hat', 'Neumann KM 184', 'Bassa'], ['Tom 1', 'Sennheiser e604', 'Clip'], ['Tom 2', 'Sennheiser e604', 'Clip'], ['Timpano', 'Sennheiser e604', 'Clip'], ['OH L', 'Neumann KM 184', 'Alta'], ['OH R', 'Neumann KM 184', 'Alta']],
+  'Basso': [['Basso DI', 'DI attiva', 'Nessuna'], ['Basso amp', 'Shure Beta 52A', 'Bassa']],
+  'Chitarra': [['Chitarra', 'Sennheiser e906', 'Nessuna']],
+  'Acustica': [['Chitarra acustica', 'DI attiva', 'Nessuna']],
+  'Tastiera stereo': [['Tastiera L', 'DI attiva', 'Nessuna'], ['Tastiera R', 'DI attiva', 'Nessuna']],
+  'Voce': [['Voce', 'Shure SM58', 'Alta']],
+  'Voce radio': [['Voce radio', 'Radio palmare', 'Alta']],
+  'Playback stereo': [['Playback L', 'DI stereo', 'Nessuna'], ['Playback R', 'DI stereo', 'Nessuna']],
+  'Ambienti': [['Ambient L', 'Neumann KM 184', 'Alta'], ['Ambient R', 'Neumann KM 184', 'Alta']],
+  'Talkback': [['Talkback', 'Talkback', 'Da tavolo']],
+};
+const newIn = (o = {}) => ({ src: '', mic: '', stand: '', ph: false, sb: '', sbIn: '', chMon: '', link: '', chFoh: '', notes: '', ...o });
+$('presets').innerHTML = '<span class="note" style="align-self:center">Aggiungi:</span>' + Object.keys(PRESETS).map(k => `<button class="ghost small" data-p="${esc(k)}">${esc(k)}</button>`).join('');
+$('presets').addEventListener('click', (e) => {
+  const k = e.target.dataset && e.target.dataset.p; if (!k) return;
+  PRESETS[k].forEach(([src, mic, stand]) => {
+    const prev = D.ins[D.ins.length - 1];
+    const r = newIn({ src, mic, stand, ph: PH_AUTO.test(mic) });
+    if (prev) fillFrom(prev, r);
+    D.ins.push(r);
+  });
+  save(); renderIns(); renderMat();
+});
+
+// numeri successivi alla riga precedente
+const inc = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n + 1 : ''; };
+function fillFrom(prev, r) {
+  if (prev.sb) {
+    const s = D.sb.find(x => x.name === prev.sb), n = inc(prev.sbIn);
+    if (s && n !== '' && n > s.ins) { const k = D.sb.indexOf(s); if (D.sb[k + 1]) { r.sb = D.sb[k + 1].name; r.sbIn = 1; } }
+    else { r.sb = prev.sb; r.sbIn = n; }
+  }
+  r.chMon = inc(prev.chMon); r.link = inc(prev.link); r.chFoh = inc(prev.chFoh);
+}
+
+// ---------- tabelle ----------
+const td = (inner, cls = '') => `<td class="${cls}">${inner}</td>`;
+const inp = (k, v, cls = '', extra = '') => `<input type="text" data-k="${k}" value="${esc(v)}" class="${cls}" ${extra}>`;
+const sbSel = (v) => `<select data-k="sb"><option value=""></option>${D.sb.map(s => `<option ${s.name === v ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`;
+const CTL = (fill) => `<td class="ctl">${fill ? '<button class="ghost fill" data-a="fill" title="Riempi la riga sotto con i numeri successivi">↧</button>' : ''}<button class="ghost" data-a="up" title="Su">↑</button><button class="ghost" data-a="down" title="Giù">↓</button><button class="ghost" data-a="dup" title="Duplica">⧉</button><button class="ghost" data-a="del" title="Elimina">✕</button></td>`;
+
+function bindRow(tr, obj, list, i, rerender) {
+  tr.querySelectorAll('[data-k]').forEach(el => {
+    const ev = el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(ev, () => {
+      let v = el.type === 'checkbox' ? el.checked : el.value;
+      if (el.dataset.k === 'mic' && v === '__other') {
+        const t = prompt('Nome del microfono o della sorgente:', obj.mic && !ALL_MICS.has(obj.mic) ? obj.mic : '');
+        if (t == null || !t.trim()) { el.value = obj.mic || ''; return; }
+        v = t.trim(); obj.mic = v; save(); keepFocus(rerender); renderMat(); return;
+      }
+      obj[el.dataset.k] = v;
+      if (el.dataset.k === 'mic' && v && PH_AUTO.test(v) && !obj.ph) { obj.ph = true; const c = tr.querySelector('[data-k=ph]'); if (c) c.checked = true; }
+      save(); checkAll(); if (['mic', 'stand', 'ph', 'type'].includes(el.dataset.k)) renderMat();
+    });
+  });
+  tr.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+    const a = b.dataset.a;
+    if (a === 'fill') {
+      if (!list[i + 1]) list.push(list === D.ins ? newIn() : { desk: obj.desk, name: '', type: '', sb: '', sbOut: '', notes: '' });
+      const nx = list[i + 1];
+      if (list === D.ins) fillFrom(obj, nx);
+      else { nx.sb = obj.sb; nx.sbOut = inc(obj.sbOut); }
+      save(); rerender();
+      const row = $(list === D.ins ? 'inRows' : 'outRows').children[i + 1]; const f = row && row.querySelector(list === D.ins && !nx.src ? '[data-k=src]' : '[data-a=fill]'); f && f.focus();
+      return;
+    }
+    if (a === 'del') list.splice(i, 1);
+    if (a === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+    if (a === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+    if (a === 'dup') list.splice(i + 1, 0, { ...list[i] });
+    save(); rerender(); renderMat();
+  }));
+}
+
+function renderSb() {
+  $('sbRows').innerHTML = '';
+  D.sb.forEach((s, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = td(inp('name', s.name)) + td(inp('model', s.model, '', 'list="sbModels"')) + td(`<input type="number" data-k="ins" value="${s.ins}" min="0" max="256" style="width:80px">`)
+      + td(`<input type="number" data-k="outs" value="${s.outs}" min="0" max="256" style="width:80px">`) + `<td class="ctl"><button class="ghost" data-a="del">✕</button></td>`;
+    tr.querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => {
+      const k = el.dataset.k, old = s.name;
+      if (k === 'name') { s.name = el.value.trim() || old; D.ins.forEach(r => { if (r.sb === old) r.sb = s.name; }); D.outs.forEach(r => { if (r.sb === old) r.sb = s.name; }); }
+      else if (k === 'model') s.model = el.value;
+      else s[k] = +el.value || 0;
+      save();
+      // ridisegna solo le tabelle che usano i nomi degli stagebox: il campo dello stagebox resta dov'è
+      if (k === 'name') keepFocus(() => { renderIns(); renderOuts(); }); else checkAll();
+    }));
+    tr.querySelector('[data-a]').addEventListener('click', () => { D.sb.splice(i, 1); save(); renderAll(); });
+    $('sbRows').appendChild(tr);
+  });
+}
+function renderIns() {
+  $('inRows').innerHTML = '';
+  D.ins.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="num">${i + 1}</td>` + td(inp('src', r.src)) + td(micSelect(r.mic)) + td(inp('stand', r.stand, '', 'list="stands" style="min-width:70px"'))
+      + `<td style="text-align:center"><input type="checkbox" data-k="ph" ${r.ph ? 'checked' : ''}></td>`
+      + td(sbSel(r.sb), 'g1') + td(inp('sbIn', r.sbIn, 'n', 'inputmode="numeric"'), 'g1') + td(inp('chMon', r.chMon, 'n', 'inputmode="numeric"'), 'g1')
+      + td(inp('link', r.link, 'n', 'inputmode="numeric"'), 'g2') + td(inp('chFoh', r.chFoh, 'n', 'inputmode="numeric"'), 'g2')
+      + td(inp('notes', r.notes)) + CTL(true);
+    bindRow(tr, r, D.ins, i, renderIns);
+    $('inRows').appendChild(tr);
+  });
+  checkAll();
+}
+function renderOuts() {
+  $('outRows').innerHTML = '';
+  D.outs.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="num">${i + 1}</td>` + td(`<select data-k="desk"><option ${r.desk === 'Palco' ? 'selected' : ''}>Palco</option><option ${r.desk === 'Sala' ? 'selected' : ''}>Sala</option></select>`)
+      + td(inp('name', r.name)) + td(inp('type', r.type, '', 'list="outTypes"')) + td(sbSel(r.sb)) + td(inp('sbOut', r.sbOut, 'n', 'inputmode="numeric"')) + td(inp('notes', r.notes)) + CTL(true);
+    bindRow(tr, r, D.outs, i, renderOuts);
+    $('outRows').appendChild(tr);
+  });
+  checkAll();
+}
+
+// ---------- controlli ----------
+function checkAll() {
+  const warn = [], mark = new Map();   // "riga|campo" -> true
+  const dupCheck = (list, key, label, scope) => {
+    const seen = new Map();
+    list.forEach((r, i) => {
+      const v = String(r[key] ?? '').trim(); if (!v) return;
+      const id = (scope ? (r[scope] || '') + '#' : '') + v;
+      if (seen.has(id)) { mark.set(i + '|' + key, 1); mark.set(seen.get(id) + '|' + key, 1); warn.push(`${label} ${scope ? (r[scope] || '') + ' ' : ''}${v} usato due volte (righe ${seen.get(id) + 1} e ${i + 1}).`); }
+      else seen.set(id, i);
+    });
+  };
+  dupCheck(D.ins, 'sbIn', 'Socket', 'sb'); dupCheck(D.ins, 'chMon', 'Canale di palco'); dupCheck(D.ins, 'link', 'Flusso'); dupCheck(D.ins, 'chFoh', 'Canale di sala');
+  const lc = +D.show.linkCh || 0;
+  D.ins.forEach((r, i) => {
+    const s = D.sb.find(x => x.name === r.sb);
+    if (s && +r.sbIn > s.ins) { mark.set(i + '|sbIn', 1); warn.push(`Riga ${i + 1}: lo stagebox ${s.name} ha solo ${s.ins} ingressi.`); }
+    if (lc && +r.link > lc) { mark.set(i + '|link', 1); warn.push(`Riga ${i + 1}: il collegamento ha solo ${lc} canali.`); }
+    if (r.chFoh && !r.link) { mark.set(i + '|link', 1); warn.push(`Riga ${i + 1}: canale di sala senza flusso, in sala non arriva niente.`); }
+    if (r.link && !r.chMon && !r.sbIn) warn.push(`Riga ${i + 1}: c'è un flusso ma non si sa da quale socket o canale parte.`);
+  });
+  [...$('inRows').children].forEach((tr, i) => tr.querySelectorAll('[data-k]').forEach(el => el.classList.toggle('bad', mark.has(i + '|' + el.dataset.k))));
+  $('inWarn').innerHTML = [...new Set(warn)].slice(0, 12).map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+  // uscite
+  const ow = [], om = new Set(), seen = new Map();
+  D.outs.forEach((r, i) => {
+    const v = String(r.sbOut || '').trim(); if (!v || !r.sb) return;
+    const id = r.sb + '#' + v;
+    if (seen.has(id)) { om.add(i); om.add(seen.get(id)); ow.push(`Uscita ${r.sb} ${v} usata due volte.`); } else seen.set(id, i);
+    const s = D.sb.find(x => x.name === r.sb); if (s && +v > s.outs) { om.add(i); ow.push(`Riga ${i + 1}: lo stagebox ${s.name} ha solo ${s.outs} uscite.`); }
+  });
+  [...$('outRows').children].forEach((tr, i) => { const el = tr.querySelector('[data-k=sbOut]'); el && el.classList.toggle('bad', om.has(i)); });
+  $('outWarn').innerHTML = [...new Set(ow)].map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+}
+
+// ---------- riempimenti automatici ----------
+$('aSock').addEventListener('click', () => {
+  let si = 0, n = 0;
+  for (const r of D.ins) { while (si < D.sb.length && n >= D.sb[si].ins) { si++; n = 0; } if (si >= D.sb.length) { r.sb = ''; r.sbIn = ''; continue; } r.sb = D.sb[si].name; r.sbIn = ++n; }
+  const tot = D.sb.reduce((t, s) => t + (+s.ins || 0), 0);
+  $('msg').textContent = D.ins.length > tot ? `Servono ${D.ins.length} ingressi, gli stagebox ne hanno ${tot}.` : '';
+  save(); renderIns();
+});
+$('aMon').addEventListener('click', () => { D.ins.forEach((r, i) => r.chMon = i + 1); save(); renderIns(); });
+$('aLink').addEventListener('click', () => { D.ins.forEach(r => r.link = r.chMon); save(); renderIns(); });
+$('aFoh').addEventListener('click', () => { D.ins.forEach(r => r.chFoh = r.link); save(); renderIns(); });
+$('aOut').addEventListener('click', () => {
+  let si = 0, n = 0;
+  for (const r of D.outs) { while (si < D.sb.length && n >= D.sb[si].outs) { si++; n = 0; } if (si >= D.sb.length) break; r.sb = D.sb[si].name; r.sbOut = ++n; }
+  save(); renderOuts();
+});
+$('sbAdd').addEventListener('click', () => { D.sb.push({ name: 'DX' + (D.sb.length + 1), model: 'DX168', ins: 16, outs: 8 }); save(); renderAll(); });
+$('inAdd').addEventListener('click', () => { const r = newIn(); if (D.ins.length) fillFrom(D.ins[D.ins.length - 1], r); D.ins.push(r); save(); renderIns(); renderMat(); const t = $('inRows').lastElementChild; t && t.querySelector('[data-k=src]').focus(); });
+$('outAdd').addEventListener('click', () => { D.outs.push({ desk: 'Palco', name: '', type: '', sb: '', sbOut: '', notes: '' }); save(); renderOuts(); const t = $('outRows').lastElementChild; t && t.querySelector('[data-k=name]').focus(); });
+
+// ---------- materiale ----------
+function renderMat() {
+  const cnt = (arr) => arr.reduce((m, k) => (k && (m[k] = (m[k] || 0) + 1), m), {});
+  const mics = cnt(D.ins.map(r => (r.mic || '').trim())), stands = cnt(D.ins.map(r => (r.stand || '').trim()).filter(s => s && !/^nessun/i.test(s)));
+  const outs = cnt(D.outs.map(r => (r.type || '').trim()));
+  const line = (o, title) => Object.keys(o).length ? `<div><b>${title}</b></div>` + Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div>${v} × ${esc(k)}</div>`).join('') : '';
+  $('mat').innerHTML = line(mics, 'Microfoni e DI') + line(stands, 'Aste') + line(outs, 'Uscite')
+    + `<div><b>Riepilogo</b></div><div>${D.ins.length} ingressi, ${D.ins.filter(r => r.ph).length} con 48V</div><div>${D.outs.length} uscite</div><div>${D.ins.filter(r => r.mic && !/radio|line|usb|playback|click|talkback|ritorno/i.test(r.mic)).length} cavi XLR microfono (circa)</div>`;
+}
+
+// ---------- stampa ----------
+function header(title) {
+  const s = D.show, d = s.date ? new Date(s.date + 'T12:00').toLocaleDateString('it') : '';
+  return `<h1>${esc(s.event || 'Evento')} · ${title}</h1><div class="meta">${[d, s.venue, s.mon && `Palco: ${s.mon}${s.monEng ? ' (' + s.monEng + ')' : ''}`, s.foh && `Sala: ${s.foh}${s.fohEng ? ' (' + s.fohEng + ')' : ''}`, `Collegamento: ${s.link}`, s.notes].filter(Boolean).map(esc).join(' · ')}</div>`;
+}
+const T = (heads, rows) => `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, j) => `<td class="${j === 0 ? 'big' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const num0 = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 1e9; };
+function doPrint(kind) {
+  const L = esc(D.show.link);
+  let h = '';
+  if (kind === 'all') {
+    h = header('Input list') + T(['#', 'Sorgente', 'Microfono / DI', 'Asta', '48V', 'Stagebox', 'Socket', 'Ch palco', L, 'Ch sala', 'Note'],
+      D.ins.map((r, i) => [i + 1, esc(r.src), esc(r.mic), esc(r.stand), r.ph ? '48V' : '', esc(r.sb), esc(r.sbIn), esc(r.chMon), esc(r.link), esc(r.chFoh), esc(r.notes)]));
+    if (D.outs.length) h += '<h2>Uscite</h2>' + T(['#', 'Mixer', 'Mix / nome', 'Tipo', 'Stagebox', 'Socket', 'Note'], D.outs.map((r, i) => [i + 1, esc(r.desk), esc(r.name), esc(r.type), esc(r.sb), esc(r.sbOut), esc(r.notes)]));
+    h += '<h2>Materiale</h2>' + $('mat').innerHTML;
+  } else if (kind === 'mon') {
+    const sbOrder = (n) => { const k = D.sb.findIndex(s => s.name === n); return k < 0 ? 999 : k; };
+    const rows = [...D.ins].sort((a, b) => sbOrder(a.sb) - sbOrder(b.sb) || num0(a.sbIn) - num0(b.sbIn));
+    h = header('Patch palco') + T(['Stagebox', 'Socket', 'Sorgente', 'Microfono / DI', '48V', 'Ch palco', `→ ${L}`], rows.map(r => [esc(r.sb), esc(r.sbIn), esc(r.src), esc(r.mic), r.ph ? '48V' : '', esc(r.chMon), esc(r.link)]));
+    const o = D.outs.filter(r => r.desk === 'Palco');
+    if (o.length) h += '<h2>Uscite del mixer di palco</h2>' + T(['Mix', 'Nome', 'Tipo', 'Stagebox', 'Socket', 'Note'], o.map((r, i) => [i + 1, esc(r.name), esc(r.type), esc(r.sb), esc(r.sbOut), esc(r.notes)]));
+  } else {
+    const rows = D.ins.filter(r => r.chFoh || r.link).sort((a, b) => num0(a.chFoh) - num0(b.chFoh));
+    h = header('Patch sala') + T(['Ch sala', `${L} in arrivo`, 'Sorgente', 'Microfono / DI', 'Ch palco', 'Note'], rows.map(r => [esc(r.chFoh), esc(r.link), esc(r.src), esc(r.mic), esc(r.chMon), esc(r.notes)]));
+    const o = D.outs.filter(r => r.desk === 'Sala');
+    if (o.length) h += '<h2>Uscite del mixer di sala</h2>' + T(['#', 'Nome', 'Tipo', 'Stagebox', 'Socket', 'Note'], o.map((r, i) => [i + 1, esc(r.name), esc(r.type), esc(r.sb), esc(r.sbOut), esc(r.notes)]));
+  }
+  $('printArea').innerHTML = h;
+  document.body.classList.add('printing');
+  setTimeout(() => { print(); }, 50);
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+$('prAll').addEventListener('click', () => doPrint('all'));
+$('prMon').addEventListener('click', () => doPrint('mon'));
+$('prFoh').addEventListener('click', () => doPrint('foh'));
+
+// ---------- file ----------
+$('saveFile').addEventListener('click', () => saveJsonFile(D, `InputList_${(D.show.event || 'evento').replace(/[^\w\- ]+/g, '').trim() || 'evento'}.json`));
+$('openFile').addEventListener('click', async () => {
+  const f = await pickFile('.json,application/json'); if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!d.ins || !d.sb) throw 0; D = migrate(d); save(); loadShow(); renderAll(); $('msg').textContent = 'Lista aperta.'; }
+  catch (e) { $('msg').textContent = 'Questo file non è una lista salvata da qui.'; }
+});
+const CSV_HEAD = ['#', 'Sorgente', 'Microfono/DI', 'Asta', '48V', 'Stagebox', 'Socket', 'Ch palco', 'Flusso', 'Ch sala', 'Note'];
+$('csvOut').addEventListener('click', () => {
+  const rows = [CSV_HEAD, ...D.ins.map((r, i) => [i + 1, r.src, r.mic, r.stand, r.ph ? 'sì' : '', r.sb, r.sbIn, r.chMon, r.link, r.chFoh, r.notes]), [],
+    ['Uscita', 'Mixer', 'Nome', 'Tipo', 'Stagebox', 'Socket', 'Note'], ...D.outs.map((r, i) => [i + 1, r.desk, r.name, r.type, r.sb, r.sbOut, r.notes])];
+  downloadBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'InputList.csv');
+});
+$('csvIn').addEventListener('click', async () => {
+  const f = await pickFile('.csv,text/csv'); if (!f) return;
+  const rows = parseCsv(await f.text());
+  const ins = [], outs = []; let mode = 'in';
+  for (const r of rows) {
+    const c0 = (r[0] || '').trim().toLowerCase();
+    if (c0 === 'uscita' || c0 === 'mix') { mode = 'out'; continue; }
+    if (c0 === '#' || c0 === 'ch') continue;
+    if (mode === 'in') ins.push(newIn({ src: r[1] || '', mic: r[2] || '', stand: r[3] || '', ph: /^(s|si|sì|x|1|y|yes|48)/i.test(r[4] || ''), sb: r[5] || '', sbIn: r[6] || '', chMon: r[7] || '', link: r[8] || '', chFoh: r[9] || '', notes: r[10] || '' }));
+    else outs.push({ desk: /sala|foh/i.test(r[1] || '') ? 'Sala' : 'Palco', name: r[2] || '', type: r[3] || '', sb: r[4] || '', sbOut: r[5] || '', notes: r[6] || '' });
+  }
+  if (!ins.length) { $('msg').textContent = 'Nel CSV non ho trovato ingressi. Le colonne sono quelle di «Esporta CSV».'; return; }
+  D.ins = ins; if (outs.length) D.outs = outs;
+  [...ins, ...outs].forEach(r => { if (r.sb && !D.sb.some(s => s.name === r.sb)) D.sb.push({ name: r.sb, model: '', ins: 32, outs: 16 }); });
+  save(); renderAll(); $('msg').textContent = `Importati ${ins.length} ingressi e ${outs.length} uscite.`;
+});
+$('clearAll').addEventListener('click', () => { if (confirm('Cancellare la lista attuale? Se ti serve, prima salvala in un file.')) { D = blank(); save(); loadShow(); renderAll(); } });
+
+function renderAll() { renderSb(); renderIns(); renderOuts(); renderMat(); }
+loadShow(); renderAll();
+</script>
+<datalist id="stands"><option>Alta</option><option>Bassa</option><option>Clip</option><option>Da tavolo</option><option>Nessuna</option></datalist>
+<datalist id="outTypes"><option>Wedge</option><option>In-ear stereo</option><option>In-ear mono</option><option>Sidefill</option><option>Drum fill</option><option>PA L/R</option><option>Sub</option><option>Front fill</option><option>Ritardo</option><option>Registrazione</option><option>Streaming</option></datalist>
+<datalist id="sbModels"><option>DX168</option><option>DX32</option><option>DX164-W</option><option>DM64 locale</option><option>DT168</option><option>SD-Rack</option><option>SD-MiniRack</option><option>D2-Rack</option><option>Split analogico</option></datalist>
+</body>
+</html>

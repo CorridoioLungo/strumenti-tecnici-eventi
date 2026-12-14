@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Misuratore dB</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 14px 0; }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 8px; } .m { padding: 10px; } .m .v { font-size: 26px; } .m .d { display: none; } }
+  .m { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .m .v { font: 600 34px/1.1 ui-monospace, "SF Mono", Consolas, monospace; }
+  .m .v small { font-size: 14px; color: var(--muted); margin-left: 4px; }
+  .m .k { font-weight: 600; margin-top: 2px; }
+  .m .d { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .m.main { border-color: var(--accent); }
+  .m.over .v { color: var(--err); }
+  .m.fs .v { color: #cfd3da; }
+  canvas { width: 100%; height: 200px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: block; }
+  #calState.bad { color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Misuratore dB</h1>
+  <p class="sub">Legge un ingresso della scheda audio e mostra il livello digitale (dBFS) e, dopo la calibrazione, i dB SPL con le ponderazioni A e C, Fast, Slow, Leq e picco. Va usato con Chrome o Edge e un microfono di misura.</p>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Ingresso</h2>
+      <label>Scheda audio <select id="inDev"><option value="">Ingresso predefinito</option></select></label>
+      <label>Canale <select id="inCh"><option value="0">1 (sinistro)</option><option value="1">2 (destro)</option><option value="sum">Media di 1 e 2</option></select></label>
+      <div class="row"><button id="startBtn">▶ Avvia</button><button id="resetBtn" class="ghost">Azzera medie</button></div>
+      <span class="note" id="inInfo">Il browser chiederà il permesso di usare l'ingresso.</span>
+    </div>
+    <div class="card">
+      <h2>Calibrazione</h2>
+      <span id="calState" class="bad">Non calibrato: i dB SPL non sono reali.</span>
+      <div class="row">
+        <label>Il segnale adesso vale <input type="number" id="calVal" value="94" step="0.1"></label>
+        <label>misurato come <select id="calW"><option value="Z">Z Slow (calibratore)</option><option value="A">A Slow (fonometro)</option><option value="C">C Slow (fonometro)</option></select></label>
+      </div>
+      <div class="row"><button id="calBtn" class="ghost">Calibra adesso</button><label>Offset (dB) <input type="number" id="offset" value="0" step="0.1"></label></div>
+      <span class="note">Calibratore: infila il microfono nel calibratore (94 o 114 dB a 1 kHz), aspetta che il valore sia stabile e premi Calibra. Senza calibratore: metti il microfono accanto a un fonometro, leggi il suo valore in dB(A) Slow e scegli "A Slow".</span>
+    </div>
+    <div class="card">
+      <h2>Soglia</h2>
+      <label>Avvisami se LAeq 15 min supera (dB) <input type="number" id="limit" value="" placeholder="nessuna" step="0.5"></label>
+      <span class="note">I limiti di legge e quelli del locale cambiano: impostali tu, il tool non li conosce.</span>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <h2 style="margin-top:18px">Ultimi 15 minuti</h2>
+  <canvas id="graph"></canvas>
+  <p class="note">Linea chiara: LAS al secondo. Linea colorata: LAeq dell'ultimo minuto. Tratteggio: la soglia.</p>
+
+  <details open>
+    <summary>Cosa vogliono dire queste sigle</summary>
+    <ul>
+      <li><b>dBFS</b>: livello nel digitale. 0 dBFS è il massimo che la scheda può rappresentare. Non dipende dalla calibrazione e ti dice solo quanto margine hai prima del clip. L'RMS di una sinusoide a piena scala qui vale −3 dBFS.</li>
+      <li><b>dB SPL</b>: pressione sonora nell'aria. Si ottiene dai dBFS sommando l'offset di calibrazione, che dipende da microfono, preamplificatore e guadagno. Se tocchi il gain dell'ingresso devi ricalibrare.</li>
+      <li><b>A, C, Z</b>: ponderazione in frequenza. A imita l'orecchio e taglia i bassi, C taglia pochissimo, Z è piatta.</li>
+      <li><b>F (Fast) e S (Slow)</b>: quanto velocemente segue il suono, 125 ms o 1 s.</li>
+      <li><b>Leq</b>: media energetica nel tempo. LAeq 15 min è la media degli ultimi 15 minuti, con ponderazione A.</li>
+      <li><b>Peak</b>: valore istantaneo massimo. LCpeak è il picco con ponderazione C.</li>
+      <li>Le ponderazioni A e C qui sono buone approssimazioni digitali ma non è uno strumento certificato. Per misure ufficiali serve un fonometro di classe 1 o 2.</li>
+    </ul>
+  </details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+
+// ---------- filtri di ponderazione (bilineare con prewarping, sezioni del primo ordine) ----------
+function weighting(type, fs) {
+  const f1 = 20.598997, f2 = 107.65265, f3 = 737.86223, f4 = 12194.217;
+  const poles = type === 'A' ? [f1, f1, f2, f3, f4, f4] : [f1, f1, f4, f4];
+  const nZero0 = type === 'A' ? 4 : 2;
+  const zp = poles.map(f => { const w = 2 * fs * Math.tan(Math.PI * Math.min(f, fs * 0.49) / fs), p = -w; return (1 + p / (2 * fs)) / (1 - p / (2 * fs)); });
+  const zz = poles.map((_, i) => i < nZero0 ? 1 : -1);
+  const mag = (f) => { const w = 2 * Math.PI * f / fs; let m = 1;
+    for (let i = 0; i < zp.length; i++) {
+      const nr = 1 - zz[i] * Math.cos(w), ni = zz[i] * Math.sin(w), dr = 1 - zp[i] * Math.cos(w), di = zp[i] * Math.sin(w);
+      m *= Math.hypot(nr, ni) / Math.hypot(dr, di); }
+    return m; };
+  return { zp, zz, k: 1 / mag(1000), mag };
+}
+
+const WORKLET = `
+registerProcessor('meter', class extends AudioWorkletProcessor {
+  constructor(o) { super(); const p = o.processorOptions;
+    this.A = p.A; this.C = p.C; this.sa = new Float64Array(this.A.zp.length * 2); this.sc = new Float64Array(this.C.zp.length * 2);
+    this.ch = p.ch; this.kF = 1 - Math.exp(-1 / (0.125 * sampleRate)); this.kS = 1 - Math.exp(-1 / (1 * sampleRate));
+    this.e = new Float64Array(6); this.reset(); this.cnt = 0; this.port.onmessage = (e) => { if ('ch' in e.data) this.ch = e.data.ch; };
+  }
+  reset() { this.sum = [0, 0, 0]; this.n = 0; this.pkZ = 0; this.pkC = 0; }
+  filt(F, st, x) { for (let i = 0; i < F.zp.length; i++) { const x1 = st[2 * i], y1 = st[2 * i + 1]; const y = x - F.zz[i] * x1 + F.zp[i] * y1; st[2 * i] = x; st[2 * i + 1] = y; x = y; } return x * F.k; }
+  process(inputs) {
+    const inp = inputs[0]; if (!inp || !inp.length) return true;
+    const L = inp[0], R = inp[1] || inp[0], e = this.e, kF = this.kF, kS = this.kS;
+    for (let i = 0; i < L.length; i++) {
+      const x = this.ch === 'sum' ? (L[i] + R[i]) / 2 : this.ch === 1 ? R[i] : L[i];
+      const a = this.filt(this.A, this.sa, x), c = this.filt(this.C, this.sc, x);
+      const a2 = a * a, c2 = c * c, z2 = x * x;
+      e[0] += (a2 - e[0]) * kF; e[1] += (a2 - e[1]) * kS; e[2] += (c2 - e[2]) * kF; e[3] += (c2 - e[3]) * kS; e[4] += (z2 - e[4]) * kF; e[5] += (z2 - e[5]) * kS;
+      this.sum[0] += a2; this.sum[1] += c2; this.sum[2] += z2; this.n++;
+      const az = x < 0 ? -x : x, ac = c < 0 ? -c : c; if (az > this.pkZ) this.pkZ = az; if (ac > this.pkC) this.pkC = ac;
+    }
+    if (this.n >= sampleRate / 20) { this.port.postMessage({ e: Array.from(e), sum: this.sum, n: this.n, pkZ: this.pkZ, pkC: this.pkC }); this.reset(); }
+    return true;
+  }
+});`;
+
+// ---------- stato ----------
+const T = { offset: store.get('dbm_offset', null) };
+if (T.offset != null) $('offset').value = T.offset;
+let ctx, src, node, stream, last = null, runningSince = 0;
+let acc = null;
+function resetAcc() {
+  acc = { totA: 0, totC: 0, totZ: 0, totN: 0, maxLAF: -Infinity, maxLAS: -Infinity, maxLCpk: -Infinity, maxZpk: -Infinity,
+    sec: [], cur: { a: 0, c: 0, n: 0, las: -Infinity }, curStart: performance.now() };
+  runningSince = performance.now();
+}
+resetAcc();
+
+const CARDS = [
+  ['zpk', 'dBFS picco', 'Il campione più alto. A 0 dBFS c\'è clip.', 'fs'],
+  ['zrms', 'dBFS RMS', 'Livello medio nel digitale, Fast.', 'fs'],
+  ['las', 'LAS', 'dB(A) Slow: la lettura classica del fonometro.', 'main'],
+  ['laf', 'LAF', 'dB(A) Fast: segue le variazioni veloci.', ''],
+  ['laeq1', 'LAeq 1 min', 'Media A dell\'ultimo minuto.', ''],
+  ['laeq15', 'LAeq 15 min', 'Media A degli ultimi 15 minuti.', 'main'],
+  ['laeqT', 'LAeq totale', 'Media A da quando hai premuto Avvia o Azzera.', ''],
+  ['lceq15', 'LCeq 15 min', 'Media C degli ultimi 15 minuti: tiene conto dei sub.', ''],
+  ['lcs', 'LCS', 'dB(C) Slow.', ''],
+  ['lzs', 'LZS', 'dB Z (piatta) Slow.', ''],
+  ['lcpk', 'LCpeak max', 'Il picco C più alto dall\'avvio.', ''],
+  ['lasmax', 'LASmax', 'Il valore LAS più alto dall\'avvio.', ''],
+];
+$('grid').innerHTML = CARDS.map(([id, k, d, c]) => `<div class="m ${c}" id="c_${id}"><div class="v"><span id="v_${id}">—</span><small id="u_${id}"></small></div><div class="x note" id="x_${id}"></div><div class="k">${k}</div><div class="d">${d}</div></div>`).join('');
+function show(id, db, unit, extra) {
+  $('v_' + id).textContent = Number.isFinite(db) && db > -150 ? fmtNum(db) : '—';
+  $('u_' + id).textContent = unit; $('x_' + id).textContent = extra || '';
+}
+
+// ---------- avvio ----------
+async function refreshDevices() { fillDeviceSelect($('inDev'), await listDevices('audioinput'), 'Ingresso predefinito'); }
+refreshDevices();
+$('startBtn').addEventListener('click', async () => {
+  if (ctx) { stopAll(); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: $('inDev').value ? { exact: $('inDev').value } : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
+  } catch (e) { $('inInfo').textContent = 'Permesso negato o ingresso non disponibile: ' + e.message; $('inInfo').className = 'note err'; return; }
+  refreshDevices();
+  ctx = new AudioContext();
+  const fs = ctx.sampleRate, A = weighting('A', fs), C = weighting('C', fs);
+  src = ctx.createMediaStreamSource(stream);
+  node = await makeProcNode(ctx, WORKLET, 'meter', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete',
+    processorOptions: { A: { zp: A.zp, zz: A.zz, k: A.k }, C: { zp: C.zp, zz: C.zz, k: C.k }, ch: chVal() } });
+  src.connect(node);
+  node.port.onmessage = (e) => onData(e.data);
+  const tr = stream.getAudioTracks()[0], s = tr.getSettings ? tr.getSettings() : {};
+  $('inInfo').className = 'note';
+  $('inInfo').textContent = `${tr.label || 'Ingresso'} · ${fs / 1000} kHz · ${s.channelCount || '?'} canali` + (s.autoGainControl ? ' · attenzione: il controllo automatico del guadagno è attivo, la misura non è affidabile' : '');
+  $('startBtn').textContent = '■ Ferma';
+  resetAcc();
+});
+function chVal() { const v = $('inCh').value; return v === 'sum' ? 'sum' : +v; }
+$('inCh').addEventListener('change', () => node && node.port.postMessage({ ch: chVal() }));
+function stopAll() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) ctx.close(); ctx = null; node = null; stream = null;
+  $('startBtn').textContent = '▶ Avvia';
+}
+$('resetBtn').addEventListener('click', () => { resetAcc(); draw(); });
+
+// ---------- calcolo e visualizzazione ----------
+const off = () => { const v = parseFloat(String($('offset').value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+function updCal() {
+  const cal = store.get('dbm_offset', null) != null;
+  $('calState').textContent = cal ? `Calibrato: offset ${fmtNum(off())} dB (salvato in questo browser).` : 'Non calibrato: i dB SPL non sono reali.';
+  $('calState').className = cal ? 'ok' : 'bad';
+}
+updCal();
+$('offset').addEventListener('change', () => { store.set('dbm_offset', off()); updCal(); });
+$('calBtn').addEventListener('click', () => {
+  if (!last) { $('calState').textContent = 'Prima premi Avvia e fai arrivare il segnale.'; return; }
+  const w = $('calW').value, e = w === 'A' ? last.e[1] : w === 'C' ? last.e[3] : last.e[5];
+  const target = parseFloat(String($('calVal').value).replace(',', '.'));
+  if (!(e > 0) || !Number.isFinite(target)) return;
+  $('offset').value = (target - 10 * Math.log10(e)).toFixed(1);
+  store.set('dbm_offset', off()); updCal();
+});
+
+const lev = (e) => e > 0 ? 10 * Math.log10(e) : -Infinity;
+function onData(d) {
+  last = d;
+  const K = off(), e = d.e;
+  const LAF = lev(e[0]) + K, LAS = lev(e[1]) + K, LCF = lev(e[2]) + K, LCS = lev(e[3]) + K, LZF = lev(e[4]), LZS = lev(e[5]) + K;
+  const pkZ = linToDb(d.pkZ), pkC = linToDb(d.pkC) + K;
+  acc.totA += d.sum[0]; acc.totC += d.sum[1]; acc.totZ += d.sum[2]; acc.totN += d.n;
+  acc.maxLAF = Math.max(acc.maxLAF, LAF); acc.maxLAS = Math.max(acc.maxLAS, LAS); acc.maxLCpk = Math.max(acc.maxLCpk, pkC); acc.maxZpk = Math.max(acc.maxZpk, pkZ);
+  acc.cur.a += d.sum[0]; acc.cur.c += d.sum[1]; acc.cur.n += d.n; acc.cur.las = LAS;
+  if (performance.now() - acc.curStart >= 1000) {
+    acc.sec.push({ a: acc.cur.a / acc.cur.n, c: acc.cur.c / acc.cur.n, las: acc.cur.las });
+    if (acc.sec.length > 900) acc.sec.shift();
+    acc.cur = { a: 0, c: 0, n: 0, las: -Infinity }; acc.curStart = performance.now();
+    draw();
+  }
+  const leq = (arr, key, s) => { const a = arr.slice(-s); return a.length ? lev(a.reduce((t, x) => t + x[key], 0) / a.length) + K : -Infinity; };
+  const laeq1 = leq(acc.sec, 'a', 60), laeq15 = leq(acc.sec, 'a', 900), lceq15 = leq(acc.sec, 'c', 900);
+  const laeqT = acc.totN ? lev(acc.totA / acc.totN) + K : -Infinity;
+  const secs = acc.sec.length;
+  show('zpk', pkZ, ' dBFS', `massimo ${fmtNum(acc.maxZpk)} dBFS`);
+  show('zrms', LZF, ' dBFS');
+  show('las', LAS, ' dB'); show('laf', LAF, ' dB');
+  show('laeq1', laeq1, ' dB', secs < 60 ? `in corso: ${secs} s su 60` : '');
+  show('laeq15', laeq15, ' dB', secs < 900 ? `in corso: ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} su 15:00` : '');
+  show('laeqT', laeqT, ' dB', `durata ${fmtDur((performance.now() - runningSince) / 1000)}`);
+  show('lceq15', lceq15, ' dB'); show('lcs', LCS, ' dB'); show('lzs', LZS, ' dB');
+  show('lcpk', acc.maxLCpk, ' dB'); show('lasmax', acc.maxLAS, ' dB');
+  $('c_zpk').classList.toggle('over', pkZ > -0.5);
+  const lim = parseFloat($('limit').value);
+  $('c_laeq15').classList.toggle('over', Number.isFinite(lim) && laeq15 > lim);
+}
+const fmtDur = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+
+// ---------- grafico ----------
+function draw() {
+  const cv = $('graph'), dpr = devicePixelRatio || 1, W = cv.clientWidth * dpr, H = cv.clientHeight * dpr;
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), K = off();
+  const vals = acc.sec.map(s => s.las).filter(Number.isFinite);
+  let hi = Math.ceil((Math.max(...vals, -Infinity) + 5) / 10) * 10, lo = hi - 60;
+  if (!vals.length) { hi = 100; lo = 40; }
+  const y = (v) => H - (v - lo) / (hi - lo) * H, x = (i) => i / 899 * W;
+  g.strokeStyle = '#2c2f35'; g.fillStyle = '#9a9ea6'; g.font = `${11 * dpr}px system-ui`; g.lineWidth = 1;
+  for (let v = lo; v <= hi; v += 10) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(W, y(v)); g.stroke(); g.fillText(v + ' dB', 4 * dpr, y(v) - 3 * dpr); }
+  const off0 = 900 - acc.sec.length;
+  g.strokeStyle = '#6b707a'; g.beginPath();
+  acc.sec.forEach((s, i) => { if (Number.isFinite(s.las)) g[i ? 'lineTo' : 'moveTo'](x(off0 + i), y(s.las)); }); g.stroke();
+  g.strokeStyle = '#3fb6a8'; g.lineWidth = 2 * dpr; g.beginPath();
+  acc.sec.forEach((s, i) => { const a = acc.sec.slice(Math.max(0, i - 59), i + 1); const v = lev(a.reduce((t, q) => t + q.a, 0) / a.length) + K; if (Number.isFinite(v)) g[i ? 'lineTo' : 'moveTo'](x(off0 + i), y(v)); }); g.stroke();
+  const lim = parseFloat($('limit').value);
+  if (Number.isFinite(lim)) { g.strokeStyle = '#e06a5f'; g.setLineDash([6 * dpr, 6 * dpr]); g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(0, y(lim)); g.lineTo(W, y(lim)); g.stroke(); g.setLineDash([]); }
+}
+addEventListener('resize', draw); draw();
+</script>
+</body>
+</html>

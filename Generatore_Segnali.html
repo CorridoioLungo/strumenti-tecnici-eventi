@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generatore di segnali</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  #play { font-size: 18px; padding: 14px 28px; min-width: 160px; }
+  #play.on { background: var(--err); color: #1a0b09; }
+  .meter { height: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; background: var(--accent); transition: width .08s; }
+  #chNow { font: 600 28px/1.2 ui-monospace, Consolas, monospace; }
+  .lvl { font: 600 22px/1 ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Generatore di segnali</h1>
+  <p class="sub">Sinusoide, rumore rosa e bianco, sweep, test di polarità e check dei canali, sull'uscita che scegli. Puoi anche esportare ogni segnale in WAV. Va usato con Chrome o Edge.</p>
+
+  <div class="tabs" id="tabs">
+    <button data-t="sine" class="on">Sinusoide</button>
+    <button data-t="pink">Rumore rosa</button>
+    <button data-t="white">Rumore bianco</button>
+    <button data-t="sweep">Sweep</button>
+    <button data-t="pol">Polarità</button>
+    <button data-t="check">Check canali</button>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Segnale</h2>
+      <div data-for="sine">
+        <label>Frequenza (Hz) <input type="number" id="freq" value="1000" min="10" max="24000" step="1"></label>
+        <input type="range" id="freqR" min="0" max="1000" value="566">
+        <div class="row" style="margin-top:6px">
+          <button class="ghost small" data-f="50">50</button><button class="ghost small" data-f="100">100</button>
+          <button class="ghost small" data-f="440">440</button><button class="ghost small" data-f="1000">1k</button>
+          <button class="ghost small" data-f="4000">4k</button><button class="ghost small" data-f="10000">10k</button>
+        </div>
+      </div>
+      <div data-for="pink" class="note">Rumore rosa: stessa energia per ottava, il segnale classico per l'analisi con Smaart e per il controllo dell'impianto.</div>
+      <div data-for="white" class="note">Rumore bianco: stessa energia per Hz, suona più acuto del rosa.</div>
+      <div data-for="sweep">
+        <div class="row">
+          <label>Da (Hz) <input type="number" id="sw1" value="20" min="10" max="24000"></label>
+          <label>A (Hz) <input type="number" id="sw2" value="20000" min="10" max="24000"></label>
+        </div>
+        <label>Durata (s) <input type="number" id="swT" value="10" min="0.5" max="120" step="0.5"></label>
+        <span class="note">Sweep logaritmico che si ripete, con mezzo secondo di pausa.</span>
+      </div>
+      <div data-for="pol" class="note">Due impulsi positivi al secondo. Con un tester di polarità sul diffusore vedi subito se un cavo o un amplificatore è invertito. Sull'oscilloscopio di Smaart o di un analizzatore l'impulso deve andare verso l'alto.</div>
+      <div data-for="check">
+        <label>Secondi per canale <input type="number" id="chSec" value="3" min="1" max="30"></label>
+        <label>Segnale <select id="chSig"><option value="pink">Rumore rosa</option><option value="sine">Sinusoide 1 kHz</option></select></label>
+        <label class="check"><input type="checkbox" id="chBeep" checked> Prima del rumore, tanti beep quanti il numero del canale</label>
+        <div>Sta suonando: <span id="chNow">—</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Livello</h2>
+      <div class="row"><span class="lvl" id="lvlTxt">−20 dBFS</span><span class="note" id="lvlKind"></span></div>
+      <input type="range" id="lvl" min="-60" max="0" step="1" value="-20">
+      <div class="meter"><div id="mBar"></div></div>
+      <span class="note" id="mTxt">Picco —</span>
+      <span class="note">Il segnale parte e si ferma con una breve dissolvenza, senza click. Lo slider non va oltre 0 dBFS.</span>
+    </div>
+
+    <div class="card">
+      <h2>Uscita</h2>
+      <label>Scheda audio <select id="outDev"><option value="">Uscita predefinita del sistema</option></select></label>
+      <button class="ghost small" id="unlock">Mostra i nomi delle schede</button>
+      <label>Canale <select id="outCh"></select></label>
+      <span class="note" id="chInfo"></span>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button id="play">▶ Suona</button>
+    <span class="muted" id="status"></span>
+  </div>
+
+  <div class="card noprint" style="margin-top:8px">
+    <h2>Esporta in WAV</h2>
+    <div class="row">
+      <label>Durata (s) <input type="number" id="exDur" value="30" min="1" max="3600"></label>
+      <label>Frequenza <select id="exSr"><option>48000</option><option>44100</option><option>96000</option></select></label>
+      <label>Bit <select id="exBits"><option>24</option><option>16</option></select></label>
+      <label>Canali <select id="exCh"><option value="1">Mono</option><option value="2">Stereo (uguale su L e R)</option></select></label>
+      <button id="export" class="ghost">Scarica WAV</button>
+    </div>
+    <span class="note">Esporta il segnale selezionato con il livello impostato. Il check canali non si esporta.</span>
+  </div>
+
+  <details>
+    <summary>Come leggere i livelli</summary>
+    <ul>
+      <li>Per <b>sinusoide e sweep</b> il livello è il <b>picco</b> in dBFS. Una sinusoide ha un valore RMS di 3 dB più basso del picco.</li>
+      <li>Per <b>rumore rosa e bianco</b> il livello è l'<b>RMS</b>. I picchi del rumore arrivano 10–12 dB più in alto, quindi −20 dBFS RMS lascia margine.</li>
+      <li>Per allineare un impianto di solito si usa il rosa a −20 dBFS RMS. Sul mixer equivale al livello di riferimento (spesso 0 VU o +4 dBu, a seconda dell'allineamento del banco).</li>
+      <li>Il browser manda il segnale alla scheda senza cambiarne il livello, ma il volume di sistema di Windows o macOS lo può abbassare: tienilo al 100% se vuoi livelli esatti.</li>
+    </ul>
+  </details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+
+// ---------- DSP condivisa tra riproduzione e esportazione ----------
+const GEN_CODE = `
+class Gen {
+  constructor(sr) { this.sr = sr; this.t = 'sine'; this.f = 1000; this.amp = 0.1; this.ph = 0; this.n = 0;
+    this.sw1 = 20; this.sw2 = 20000; this.swT = 10; this.b = [0,0,0,0,0,0,0];
+    this.beeps = 0; this.beepIdx = 0; this.chSig = 'pink';
+    // scala del rosa: RMS misurato una volta sola
+    let s = 0; const N = 1 << 17; for (let i = 0; i < N; i++) { const x = this.pinkRaw(); s += x * x; }
+    this.pinkK = 1 / Math.sqrt(s / N); this.b = [0,0,0,0,0,0,0];
+    this.whiteK = Math.sqrt(3);   // uniforme [-1,1] ha RMS 1/sqrt(3)
+  }
+  pinkRaw() { const w = Math.random() * 2 - 1, b = this.b;
+    b[0] = 0.99886 * b[0] + w * 0.0555179; b[1] = 0.99332 * b[1] + w * 0.0750759; b[2] = 0.96900 * b[2] + w * 0.1538520;
+    b[3] = 0.86650 * b[3] + w * 0.3104856; b[4] = 0.55000 * b[4] + w * 0.5329522; b[5] = -0.7616 * b[5] - w * 0.0168980;
+    const o = b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362; b[6] = w * 0.115926; return o; }
+  set(p) { Object.assign(this, p); }
+  fill(out) {
+    const sr = this.sr, a = this.amp;
+    for (let i = 0; i < out.length; i++) {
+      let x = 0, t = this.t;
+      if (t === 'check') t = this.beepIdx < this.beeps ? 'beep' : this.chSig;
+      if (t === 'sine') { x = Math.sin(this.ph); this.ph += 2 * Math.PI * this.f / sr; if (this.ph > 6.283185307179586) this.ph -= 6.283185307179586; }
+      else if (t === 'pink') x = this.pinkRaw() * this.pinkK;
+      else if (t === 'white') x = (Math.random() * 2 - 1) * this.whiteK;
+      else if (t === 'sweep') {
+        const T = this.swT, tt = this.n / sr, k = Math.log(this.sw2 / this.sw1);
+        if (tt < T) { const ph = 2 * Math.PI * this.sw1 * T / k * (Math.exp(tt / T * k) - 1);
+          const fade = Math.min(1, tt / 0.01, (T - tt) / 0.01); x = Math.sin(ph) * fade; }
+        this.n++; if (this.n >= (T + 0.5) * sr) this.n = 0;
+      } else if (t === 'pol') {
+        const w = Math.round(0.002 * sr), p = this.n % Math.round(0.5 * sr);
+        x = p < w ? Math.sin(Math.PI * p / w) : 0; this.n++;
+      } else if (t === 'beep') {
+        const per = Math.round(0.25 * sr), p = this.n % per;
+        x = p < 0.12 * sr ? Math.sin(2 * Math.PI * 1500 * p / sr) * 0.7 * Math.min(1, p / 200, (0.12 * sr - p) / 200) : 0;
+        this.n++; if (p === per - 1) this.beepIdx++;
+      }
+      // il rumore resta sotto 0 dBFS anche nei picchi
+      x *= a; out[i] = x > 1 ? 1 : x < -1 ? -1 : x;
+    }
+  }
+}`;
+const WORKLET = GEN_CODE + `
+registerProcessor('gen', class extends AudioWorkletProcessor {
+  constructor() { super(); this.g = new Gen(sampleRate); this.port.onmessage = (e) => this.g.set(e.data); this.pk = 0; this.cnt = 0; }
+  process(inputs, outputs) {
+    const o = outputs[0][0]; this.g.fill(o);
+    for (let i = 0; i < o.length; i++) { const v = Math.abs(o[i]); if (v > this.pk) this.pk = v; }
+    if (++this.cnt >= 20) { this.port.postMessage({ pk: this.pk }); this.pk = 0; this.cnt = 0; }
+    return true;
+  }
+});`;
+const Gen = new Function(GEN_CODE + '; return Gen;')();
+
+// ---------- interfaccia ----------
+let sig = 'sine';
+const tabs = $('tabs');
+tabs.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  sig = b.dataset.t;
+  [...tabs.children].forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-for]').forEach(d => d.classList.toggle('hide', d.dataset.for !== sig));
+  updateLevelText(); if (running) restart();
+});
+document.querySelectorAll('[data-for]').forEach(d => d.classList.toggle('hide', d.dataset.for !== sig));
+
+const fFromR = (r) => Math.round(20 * Math.pow(1000, r / 1000));
+const rFromF = (f) => Math.round(1000 * Math.log(f / 20) / Math.log(1000));
+$('freqR').addEventListener('input', () => { $('freq').value = fFromR($('freqR').value); sendParams(); });
+$('freq').addEventListener('input', () => { $('freqR').value = rFromF(Math.max(20, +$('freq').value || 1000)); sendParams(); });
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { $('freq').value = b.dataset.f; $('freqR').value = rFromF(+b.dataset.f); sendParams(); }));
+['sw1', 'sw2', 'swT'].forEach(id => $(id).addEventListener('change', sendParams));
+$('lvl').addEventListener('input', () => { updateLevelText(); sendParams(); });
+function updateLevelText() {
+  $('lvlTxt').textContent = ($('lvl').value < 0 ? '−' + Math.abs($('lvl').value) : '0') + ' dBFS';
+  $('lvlKind').textContent = ['pink', 'white'].includes(sig) ? 'RMS' : sig === 'check' ? ($('chSig').value === 'pink' ? 'RMS' : 'picco') : 'picco';
+}
+updateLevelText();
+$('chSig').addEventListener('change', () => { updateLevelText(); if (running) restart(); });
+
+function params(sr) {
+  const p = { t: sig, f: Math.min(+$('freq').value || 1000, sr / 2 - 100), amp: dbToLin(+$('lvl').value),
+    sw1: Math.max(10, +$('sw1').value || 20), sw2: Math.min(sr / 2 - 100, +$('sw2').value || 20000), swT: Math.max(0.5, +$('swT').value || 10) };
+  if (sig === 'check') { p.chSig = $('chSig').value; if (p.chSig === 'sine') p.f = 1000; }
+  return p;
+}
+
+// ---------- uscita ----------
+let ctx = null, node = null, merger = null, gains = [], running = false, checkTimer = null;
+async function refreshDevices() { fillDeviceSelect($('outDev'), await listDevices('audiooutput'), 'Uscita predefinita del sistema'); }
+$('unlock').addEventListener('click', async () => { await unlockDeviceNames(); refreshDevices(); });
+refreshDevices();
+if (!('setSinkId' in AudioContext.prototype)) { $('outDev').disabled = true; $('outDev').title = 'Questo browser usa solo l\'uscita predefinita'; }
+$('outDev').addEventListener('change', async () => { if (ctx && ctx.setSinkId) { try { await ctx.setSinkId($('outDev').value); setupChannels(); } catch (e) { $('status').textContent = 'Uscita non disponibile: ' + e.message; } } });
+$('outCh').addEventListener('change', () => { if (running && sig !== 'check') route(); });
+
+async function ensureCtx() {
+  if (ctx) return;
+  ctx = new AudioContext({ latencyHint: 'interactive' });
+  if ($('outDev').value && ctx.setSinkId) { try { await ctx.setSinkId($('outDev').value); } catch (e) {} }
+  setupChannels();
+}
+function setupChannels() {
+  const n = Math.max(2, ctx.destination.maxChannelCount);
+  ctx.destination.channelCount = n; ctx.destination.channelCountMode = 'explicit'; ctx.destination.channelInterpretation = 'discrete';
+  const cur = $('outCh').value;
+  $('outCh').innerHTML = '<option value="all">Tutti i canali</option>' + Array.from({ length: n }, (_, i) => `<option value="${i}">${i + 1}${n === 2 ? (i ? ' (destro)' : ' (sinistro)') : ''}</option>`).join('');
+  $('outCh').value = [...$('outCh').options].some(o => o.value === cur) ? cur : 'all';
+  $('chInfo').textContent = `La scheda espone ${n} canali di uscita al browser.` + (n === 2 ? ' Se ne ha di più e ne vedi solo 2, il driver li presenta come stereo.' : '');
+  if (merger) { merger.disconnect(); }
+  merger = ctx.createChannelMerger(n);
+  merger.connect(ctx.destination);
+  gains = Array.from({ length: n }, (_, i) => { const g = ctx.createGain(); g.gain.value = 0; g.connect(merger, 0, i); return g; });
+  if (node) { node.disconnect(); gains.forEach(g => node.connect(g)); route(); }
+}
+function route(chOnly) {
+  const t = ctx.currentTime, sel = chOnly != null ? String(chOnly) : $('outCh').value;
+  gains.forEach((g, i) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(sel === 'all' || sel === String(i) ? 1 : 0, t, 0.01); });
+}
+function sendParams() { if (node) node.port.postMessage(params(ctx.sampleRate)); }
+
+async function start() {
+  await ensureCtx(); await ctx.resume();
+  node = await makeProcNode(ctx, WORKLET, 'gen', { outputChannelCount: [1] });
+  node.port.onmessage = (e) => { const db = linToDb(e.data.pk); $('mBar').style.width = Math.max(0, (db + 60) / 60 * 100) + '%'; $('mTxt').textContent = 'Picco ' + (db > -100 ? fmtNum(db) + ' dBFS' : '—'); };
+  gains.forEach(g => node.connect(g));
+  node.port.postMessage(params(ctx.sampleRate));
+  running = true; $('play').textContent = '■ Ferma'; $('play').classList.add('on');
+  if (sig === 'check') runCheck(); else route();
+  $('status').textContent = `${ctx.sampleRate / 1000} kHz`;
+}
+function stop() {
+  running = false; clearTimeout(checkTimer); $('chNow').textContent = '—';
+  if (ctx) { const t = ctx.currentTime; gains.forEach(g => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.01); }); }
+  const n = node; node = null; setTimeout(() => n && n.disconnect(), 120);
+  $('play').textContent = '▶ Suona'; $('play').classList.remove('on'); $('mBar').style.width = '0'; $('mTxt').textContent = 'Picco —';
+}
+function restart() { stop(); setTimeout(start, 130); }
+$('play').addEventListener('click', () => running ? stop() : start().catch(e => { $('status').textContent = 'Errore audio: ' + e.message; }));
+
+function runCheck() {
+  const n = gains.length, sec = Math.max(1, +$('chSec').value || 3), beep = $('chBeep').checked;
+  let ch = 0;
+  const step = () => {
+    if (!running) return;
+    route(ch); $('chNow').textContent = `${ch + 1} / ${n}`;
+    node.port.postMessage({ ...params(ctx.sampleRate), beeps: beep ? ch + 1 : 0, beepIdx: 0, n: 0 });
+    const dur = sec + (beep ? (ch + 1) * 0.25 : 0);
+    ch = (ch + 1) % n;
+    checkTimer = setTimeout(step, dur * 1000);
+  };
+  step();
+}
+
+// ---------- esportazione ----------
+$('export').addEventListener('click', () => {
+  if (sig === 'check') { $('status').textContent = 'Il check canali non si esporta: scegli un altro segnale.'; return; }
+  const sr = +$('exSr').value, dur = Math.min(3600, Math.max(1, +$('exDur').value || 30)), n = Math.round(sr * dur);
+  if (n * (+$('exBits').value / 8) * (+$('exCh').value) > 1.2e9) { $('status').textContent = 'File troppo grande: riduci la durata.'; return; }
+  const g = new Gen(sr); g.set(params(sr));
+  const x = new Float32Array(n); g.fill(x);
+  const fade = Math.min(n / 2, Math.round(sr * 0.01));
+  for (let i = 0; i < fade; i++) { const k = i / fade; x[i] *= k; x[n - 1 - i] *= k; }
+  const chans = +$('exCh').value === 2 ? [x, x] : [x];
+  const names = { sine: `sinusoide_${$('freq').value}Hz`, pink: 'rumore_rosa', white: 'rumore_bianco', sweep: `sweep_${$('sw1').value}-${$('sw2').value}Hz`, pol: 'test_polarita' };
+  downloadBlob(encodeWav(chans, sr, +$('exBits').value), `${names[sig]}_${$('lvl').value}dBFS.wav`);
+});
+</script>
+</body>
+</html>

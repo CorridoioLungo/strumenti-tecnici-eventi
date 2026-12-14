@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcolatore di ritardi</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  .res { font: 600 26px/1.2 ui-monospace, Consolas, monospace; }
+  .res small { font-size: 13px; color: var(--muted); font-weight: 400; }
+  td.out { font: 600 15px ui-monospace, Consolas, monospace; white-space: nowrap; }
+  td input[type=number] { width: 90px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Calcolatore di ritardi</h1>
+  <p class="sub">Ritardi per torri e fill, conversioni tra millisecondi, metri e campioni, lunghezze d'onda. Tiene conto della temperatura dell'aria.</p>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Aria</h2>
+      <label>Temperatura (°C) <input type="number" id="temp" value="20" step="1" min="-20" max="50"></label>
+      <div class="res" id="cTxt"></div>
+      <span class="note">Il suono va più veloce col caldo: circa 0,6 m/s in più per ogni grado. Misura la temperatura dove sta il pubblico, non sotto il sole del palco.</span>
+    </div>
+    <div class="card">
+      <h2>Conversione rapida</h2>
+      <div class="row">
+        <label>Millisecondi <input type="number" id="cvMs" step="0.01"></label>
+        <label>Metri <input type="number" id="cvM" step="0.01"></label>
+      </div>
+      <div class="row">
+        <label>Piedi <input type="number" id="cvFt" step="0.01"></label>
+        <label>Campioni a <select id="cvSr"><option>48000</option><option>96000</option><option>44100</option></select><input type="number" id="cvS" step="1"></label>
+      </div>
+      <span class="note">Scrivi in un campo qualsiasi: gli altri si aggiornano.</span>
+    </div>
+    <div class="card">
+      <h2>Frequenze</h2>
+      <label>Frequenza (Hz) <input type="number" id="fHz" value="100" min="1"></label>
+      <div id="fOut" class="mono"></div>
+      <label>Ritardo tra due sorgenti (ms) <input type="number" id="cfMs" value="1" step="0.01" min="0.01"></label>
+      <div id="cfOut" class="mono"></div>
+    </div>
+  </div>
+
+  <h2 style="margin-top:18px">Torri di ritardo e fill</h2>
+  <p class="note" style="margin-top:0">Per ogni diffusore scegli un punto d'ascolto di riferimento, di solito poco dietro il diffusore, sul suo asse. Misura la distanza da quel punto al main (il PA principale) e quella dal punto al diffusore. Il ritardo da impostare è la differenza dei due percorsi più l'anticipo, cioè quanto vuoi che il main arrivi prima. Con 5–15 ms l'orecchio continua a sentire il suono arrivare dal palco.</p>
+  <div class="bar noprint">
+    <label style="flex-direction:row;align-items:center;gap:8px">Anticipo del main (ms) <input type="number" id="haas" value="10" step="0.5" min="0" max="40" style="width:90px"></label>
+    <button id="add" class="ghost small">+ Aggiungi diffusore</button>
+    <button id="print" class="ghost small">Stampa / PDF</button>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Diffusore</th><th>Punto → main (m)</th><th>Punto → diffusore (m)</th><th>Differenza</th><th>Ritardo da impostare</th><th class="noprint"></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="note" id="tempNote"></p>
+
+  <details>
+    <summary>Consigli</summary>
+    <ul>
+      <li>Le distanze si misurano dai centri acustici: per un line array, il centro del gruppo di moduli che copre il punto. Un telemetro laser aiuta molto.</li>
+      <li>Il calcolo è un punto di partenza. La verifica finale va fatta con Smaart, misurando la risposta all'impulso nel punto di riferimento.</li>
+      <li>Se il ritardo è troppo grande, cioè il main arriva molto prima, si sente un'eco. Se è troppo piccolo, il suono sembra arrivare dalla torre.</li>
+      <li>Nel processore inserisci il ritardo totale, compreso quello del DSP se il main e la torre hanno catene diverse.</li>
+    </ul>
+  </details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Ridisegna una tabella senza perdere il campo in cui l'utente ha appena cliccato.
+// (Il ridisegno avviene quando si esce da un campo: senza questo, il clic sul campo successivo andava perso.)
+function keepFocus(fn) {
+  setTimeout(() => {
+    const a = document.activeElement; let key = null;
+    if (a && a.dataset && a.dataset.k) {
+      const tr = a.closest('tr'), tb = tr && tr.parentElement;
+      if (tb && tb.id) key = { tb: tb.id, i: [...tb.children].indexOf(tr), k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd };
+    }
+    fn();
+    if (key) {
+      const tr = document.getElementById(key.tb) && document.getElementById(key.tb).children[key.i];
+      const el = tr && tr.querySelector(`[data-k="${key.k}"]`);
+      if (el && el !== document.activeElement) { el.focus(); try { if (key.s != null) el.setSelectionRange(key.s, key.e); } catch (e) {} }
+    }
+  });
+}
+
+const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
+const speed = () => 331.3 * Math.sqrt(1 + (num($('temp').value) || 20) / 273.15);
+let rows = store.get('rit_rows', [
+  { name: 'Torre ritardo 1', a: 60, b: 8 },
+  { name: 'Front fill', a: 12, b: 2.5 },
+]);
+const save = () => { store.set('rit_rows', rows); store.set('rit_cfg', { temp: $('temp').value, haas: $('haas').value }); };
+const cfg = store.get('rit_cfg', null); if (cfg) { $('temp').value = cfg.temp; $('haas').value = cfg.haas; }
+
+function render() {
+  const c = speed(), haas = num($('haas').value) || 0;
+  $('cTxt').innerHTML = `${fmtNum(c, 1)} m/s <small>· 1 m = ${fmtNum(1000 / c, 3)} ms · 1 ms = ${fmtNum(c / 1000 * 100, 1)} cm</small>`;
+  $('rows').innerHTML = '';
+  rows.forEach((r, i) => {
+    const d = r.a - r.b, ms = d / c * 1000, tot = ms + haas;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><input type="text" value="${esc(r.name)}" data-k="name"></td><td><input type="number" step="0.1" value="${r.a}" data-k="a"></td><td><input type="number" step="0.1" value="${r.b}" data-k="b"></td>
+      <td class="out">${Number.isFinite(d) ? fmtNum(d, 2) + ' m · ' + fmtNum(ms, 2) + ' ms' : '—'}</td>
+      <td class="out" style="color:var(--accent)">${Number.isFinite(tot) ? (tot < 0 ? '<span class="warn">il diffusore è più lontano del main</span>' : fmtNum(tot, 2) + ' ms') : '—'}</td>
+      <td class="noprint"><button class="ghost small" data-del="${i}">✕</button></td>`;
+    tr.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => { r[inp.dataset.k] = inp.dataset.k === 'name' ? inp.value : num(inp.value); save(); keepFocus(render); }));
+    $('rows').appendChild(tr);
+  });
+  $('rows').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { rows.splice(+b.dataset.del, 1); save(); render(); }));
+  const t = num($('temp').value) || 20, longest = Math.max(0, ...rows.map(r => r.a - r.b).filter(Number.isFinite));
+  if (longest > 0) {
+    const c10 = 331.3 * Math.sqrt(1 + (t + 10) / 273.15);
+    $('tempNote').textContent = `Con 10 °C in più, i ${fmtNum(longest, 1)} m della distanza maggiore cambiano di ${fmtNum(longest / c * 1000 - longest / c10 * 1000, 2)} ms. Se la sera la temperatura scende molto, ricontrolla.`;
+  } else $('tempNote').textContent = '';
+  freq();
+}
+$('add').addEventListener('click', () => { rows.push({ name: 'Diffusore ' + (rows.length + 1), a: 20, b: 3 }); save(); render(); });
+$('print').addEventListener('click', () => print());
+['temp', 'haas'].forEach(id => $(id).addEventListener('input', () => { save(); render(); conv(lastConv); }));
+
+// conversione rapida
+let lastConv = 'cvMs';
+function conv(from) {
+  lastConv = from; const c = speed(), sr = +$('cvSr').value, v = num($(from).value);
+  if (!Number.isFinite(v)) return;
+  const ms = from === 'cvMs' ? v : from === 'cvM' ? v / c * 1000 : from === 'cvFt' ? v * 0.3048 / c * 1000 : v / sr * 1000;
+  const set = (id, x, d) => { if (id !== from) $(id).value = +x.toFixed(d); };
+  set('cvMs', ms, 3); set('cvM', ms / 1000 * c, 3); set('cvFt', ms / 1000 * c / 0.3048, 2); set('cvS', ms / 1000 * sr, 0);
+}
+['cvMs', 'cvM', 'cvFt', 'cvS'].forEach(id => $(id).addEventListener('input', () => conv(id)));
+$('cvSr').addEventListener('change', () => conv(lastConv === 'cvS' ? 'cvMs' : lastConv));
+$('cvMs').value = 10; conv('cvMs');
+
+function freq() {
+  const c = speed(), f = num($('fHz').value), ms = num($('cfMs').value);
+  $('fOut').innerHTML = Number.isFinite(f) && f > 0 ? `λ = ${fmtNum(c / f, 3)} m · ½λ = ${fmtNum(c / f / 2, 3)} m · ¼λ = ${fmtNum(c / f / 4, 3)} m<br>periodo = ${fmtNum(1000 / f, 3)} ms` : '';
+  $('cfOut').innerHTML = Number.isFinite(ms) && ms > 0 ? `Primo buco (comb filter) a ${fmtNum(1000 / (2 * ms), 0)} Hz, poi ogni ${fmtNum(1000 / ms, 0)} Hz<br>equivale a ${fmtNum(ms / 1000 * c, 2)} m di differenza` : '';
+}
+['fHz', 'cfMs'].forEach(id => $(id).addEventListener('input', freq));
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timecode LTC</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  .tc { font: 600 clamp(40px, 11vw, 96px)/1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; text-align: center; padding: 18px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin: 12px 0; }
+  .tc.live { border-color: var(--accent); color: #fff; }
+  .tc.lost { color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .stat b { display: block; font: 600 18px/1.3 ui-monospace, Consolas, monospace; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .big-btn { font-size: 18px; padding: 12px 26px; }
+  .big-btn.on { background: var(--err); color: #1a0b09; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Timecode LTC</h1>
+  <p class="sub">Genera il timecode LTC (in diretta sull'uscita audio o come file WAV) e legge l'LTC che arriva a un ingresso. Funziona offline.</p>
+
+  <div class="tabs" id="tabs"><button data-t="gen" class="on">Generatore</button><button data-t="read">Lettore</button></div>
+
+  <!-- ===== GENERATORE ===== -->
+  <section id="p_gen">
+    <div class="tc" id="genTc">00:00:00:00</div>
+    <div class="cols">
+      <div class="card">
+        <h2>Timecode</h2>
+        <label>Frame rate <select id="gRate">
+          <option value="23.976">23,976</option><option value="24">24</option><option value="25" selected>25</option>
+          <option value="29.97df">29,97 drop frame</option><option value="29.97">29,97 non drop</option><option value="30">30</option>
+        </select></label>
+        <label>Partenza (hh:mm:ss:ff) <input type="text" id="gStart" value="10:00:00:00" class="mono" inputmode="numeric"></label>
+        <label class="check"><input type="checkbox" id="gNow"> Parti dall'ora attuale del dispositivo</label>
+        <label>User bits (8 cifre esadecimali, facoltativi) <input type="text" id="gUb" value="00000000" maxlength="8" class="mono"></label>
+      </div>
+      <div class="card">
+        <h2>Uscita</h2>
+        <label>Livello <span id="gLvlTxt">−12 dBFS</span><input type="range" id="gLvl" min="-30" max="-3" value="-12"></label>
+        <label>Scheda audio <select id="gDev"><option value="">Uscita predefinita</option></select></label>
+        <label>Canale <select id="gCh"><option value="both">Sinistro e destro</option><option value="0">Solo sinistro</option><option value="1">Solo destro</option></select></label>
+        <span class="note">Su iPhone e iPad togli il silenzioso, altrimenti il browser non fa uscire audio.</span>
+      </div>
+    </div>
+    <div class="bar"><button id="gPlay" class="big-btn">▶ Avvia LTC</button><span class="muted" id="gStatus"></span></div>
+    <div class="card">
+      <h2>Esporta in WAV</h2>
+      <div class="row">
+        <label>Durata (minuti) <input type="number" id="eDur" value="10" min="0.1" max="240" step="0.5"></label>
+        <label>Frequenza <select id="eSr"><option>48000</option><option>44100</option><option>96000</option></select></label>
+        <label>Bit <select id="eBits"><option>16</option><option>24</option></select></label>
+        <label>Canali <select id="eCh"><option value="1">Mono</option><option value="L">Stereo, LTC a sinistra</option><option value="R">Stereo, LTC a destra</option></select></label>
+      </div>
+      <div class="bar"><button id="eBtn" class="ghost">Scarica WAV</button><span class="note" id="eInfo"></span></div>
+      <span class="note">Usa la partenza, il frame rate, il livello e gli user bits impostati sopra. Con "Stereo, LTC a destra" puoi mettere la musica sull'altro canale in un DAW.</span>
+    </div>
+  </section>
+
+  <!-- ===== LETTORE ===== -->
+  <section id="p_read" class="hide">
+    <div class="tc lost" id="rTc">--:--:--:--</div>
+    <div class="stats">
+      <div class="stat"><b id="rState">—</b><span>Stato</span></div>
+      <div class="stat"><b id="rRate">—</b><span>Frame rate misurato</span></div>
+      <div class="stat"><b id="rDir">—</b><span>Direzione</span></div>
+      <div class="stat"><b id="rLvl">—</b><span>Livello in ingresso</span></div>
+      <div class="stat"><b id="rUb">—</b><span>User bits</span></div>
+      <div class="stat"><b id="rJumps">0</b><span>Salti o frame persi</span></div>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h2>Ingresso</h2>
+        <label>Scheda audio <select id="rDev"><option value="">Ingresso predefinito</option></select></label>
+        <label>Canale <select id="rCh"><option value="0">1 (sinistro)</option><option value="1">2 (destro)</option></select></label>
+        <div class="row"><button id="rStart" class="big-btn">▶ Ascolta</button><button id="rReset" class="ghost">Azzera contatori</button></div>
+        <span class="note" id="rInfo">Il browser chiederà il permesso di usare l'ingresso.</span>
+      </div>
+      <div class="card">
+        <h2>Ultimi salti</h2>
+        <div id="rLog" class="note mono">Nessuno.</div>
+      </div>
+    </div>
+  </section>
+
+  <details>
+    <summary>Consigli sull'LTC</summary>
+    <ul>
+      <li>L'LTC è un'onda quadra: non va compressa, equalizzata o mandata a un ingresso con il riduttore di rumore. In uscita da un PC usa una scheda audio, non il Bluetooth.</li>
+      <li>Livello: tra −18 e −6 dBFS va bene quasi sempre. Se il ricevitore non aggancia, prova ad alzarlo un po'.</li>
+      <li>Drop frame esiste solo a 29,97: si riconosce dal punto e virgola prima dei frame (00:00:00;00).</li>
+      <li>23,976 e 29,97 vengono dal mondo video NTSC. In Europa per musica e luci si usa quasi sempre 25.</li>
+      <li>"Parti dall'ora attuale" usa l'orologio del dispositivo: è comodo, ma non è sincronizzato con altri apparati.</li>
+    </ul>
+  </details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/*LTC_BEGIN*/
+// ---- LTC (SMPTE 12M): codifica e decodifica, usata sia nella pagina sia negli AudioWorklet ----
+const LTC_RATES = {
+  '23.976': { base: 24, real: 24000 / 1001, df: false },
+  '24': { base: 24, real: 24, df: false },
+  '25': { base: 25, real: 25, df: false },
+  '29.97df': { base: 30, real: 30000 / 1001, df: true },
+  '29.97': { base: 30, real: 30000 / 1001, df: false },
+  '30': { base: 30, real: 30, df: false },
+};
+// numero di frame -> {h,m,s,f}, gestendo il drop frame (salta i frame 0 e 1 a ogni minuto tranne i multipli di 10)
+function ltcFramesToTc(n, rate) {
+  const R = LTC_RATES[rate], base = R.base, day = base * 86400;
+  if (R.df) {
+    const per10 = 17982, perMin = 1798, total = 2589408;
+    n = ((n % total) + total) % total;
+    const d = Math.floor(n / per10), m = n % per10;
+    n += 18 * d + (m > 1 ? 2 * Math.floor((m - 2) / perMin) : 0);
+  } else n = ((n % day) + day) % day;
+  return { h: Math.floor(n / (base * 3600)) % 24, m: Math.floor(n / (base * 60)) % 60, s: Math.floor(n / base) % 60, f: n % base };
+}
+function ltcTcToFrames(t, rate) {
+  const R = LTC_RATES[rate], base = R.base;
+  let n = ((t.h * 60 + t.m) * 60 + t.s) * base + t.f;
+  if (R.df) { const mins = t.h * 60 + t.m; n -= 2 * (mins - Math.floor(mins / 10)); }
+  return n;
+}
+function ltcFrameBits(t, rate, ub) {
+  const R = LTC_RATES[rate], b = new Uint8Array(80);
+  const put = (pos, len, v) => { for (let i = 0; i < len; i++) b[pos + i] = (v >> i) & 1; };
+  ub = ub || [0, 0, 0, 0, 0, 0, 0, 0];
+  put(0, 4, t.f % 10); put(4, 4, ub[0]); put(8, 2, Math.floor(t.f / 10)); b[10] = R.df ? 1 : 0;
+  put(12, 4, ub[1]); put(16, 4, t.s % 10); put(20, 4, ub[2]); put(24, 3, Math.floor(t.s / 10));
+  put(28, 4, ub[3]); put(32, 4, t.m % 10); put(36, 4, ub[4]); put(40, 3, Math.floor(t.m / 10));
+  put(44, 4, ub[5]); put(48, 4, t.h % 10); put(52, 4, ub[6]); put(56, 2, Math.floor(t.h / 10)); put(60, 4, ub[7]);
+  const sync = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1];
+  for (let i = 0; i < 16; i++) b[64 + i] = sync[i];
+  // bit di correzione della polarità: numero pari di "1" nel frame
+  let ones = 0; for (let i = 0; i < 80; i++) ones += b[i];
+  if (ones & 1) b[R.base === 25 ? 59 : 27] = 1;
+  return b;
+}
+// Generatore a flusso: riempie buffer di campioni uno dopo l'altro
+class LtcEncoder {
+  constructor(sr, rate, startFrame, amp, ub) {
+    this.sr = sr; this.rate = rate; this.frame = startFrame; this.amp = amp; this.ub = ub;
+    this.spb = sr / (LTC_RATES[rate].real * 80);   // campioni per bit (non intero)
+    this.pos = 0; this.bit = 0; this.bits = ltcFrameBits(ltcFramesToTc(this.frame, rate), rate, ub);
+    this.level = 1; this.half = false; this.y = 0;
+    this.a = Math.exp(-(1 / sr) / 18e-6);           // tempo di salita circa 40 µs
+    this.level = -1; this.toggleAtStart = true;
+  }
+  currentTc() { return ltcFramesToTc(this.frame, this.rate); }
+  fill(out) {
+    for (let i = 0; i < out.length; i++) {
+      // inizio di un bit: sempre transizione
+      if (this.toggleAtStart) { this.level = -this.level; this.toggleAtStart = false; this.half = false; }
+      if (!this.half && this.pos >= this.spb / 2) { this.half = true; if (this.bits[this.bit]) this.level = -this.level; }
+      this.y = this.level + (this.y - this.level) * this.a;
+      out[i] = this.y * this.amp;
+      this.pos += 1;
+      if (this.pos >= this.spb) {
+        this.pos -= this.spb; this.bit++; this.toggleAtStart = true;
+        if (this.bit >= 80) { this.bit = 0; this.frame++; this.bits = ltcFrameBits(ltcFramesToTc(this.frame, this.rate), this.rate, this.ub); }
+      }
+    }
+  }
+}
+// Decodificatore: riceve campioni, restituisce i frame trovati
+class LtcDecoder {
+  constructor(sr) { this.sr = sr; this.reset(); }
+  reset() { this.sign = 0; this.env = 0; this.cnt = 0; this.P = this.sr / 2000; this.halfPending = false; this.buf = new Uint8Array(80); this.nb = 0; this.out = []; this.bitsSeen = 0; }
+  push(x) {
+    const ax = x < 0 ? -x : x;
+    this.env = ax > this.env ? ax : this.env * 0.9995;
+    const th = Math.max(0.003, this.env * 0.25);
+    this.cnt++;
+    let flip = false;
+    if (this.sign >= 0 && x < -th) { if (this.sign > 0) flip = true; this.sign = -1; }
+    else if (this.sign <= 0 && x > th) { if (this.sign < 0) flip = true; this.sign = 1; }
+    if (!flip) { if (this.cnt > this.P * 4) { this.halfPending = false; } return; }
+    const iv = this.cnt; this.cnt = 0;
+    const P = this.P;
+    if (iv > P * 1.6) { this.P = iv; this.halfPending = false; return; }        // segnale nuovo o più lento: riaggancio
+    if (iv > P * 0.75) { this.P = P * 0.9 + iv * 0.1; this.halfPending = false; this.bitIn(0); }
+    else if (iv > P * 0.25) {
+      if (this.halfPending) { this.halfPending = false; this.bitIn(1); }
+      else this.halfPending = true;
+      this.P = P * 0.9 + iv * 2 * 0.1;
+    } else { this.P = Math.max(2, iv * 2); this.halfPending = false; }
+  }
+  bitIn(v) {
+    this.buf.copyWithin(0, 1); this.buf[79] = v; this.bitsSeen++;
+    const b = this.buf;
+    const fw = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1];
+    let ok = true; for (let i = 0; i < 16; i++) if (b[64 + i] !== fw[i]) { ok = false; break; }
+    if (ok && this.bitsSeen >= 80) { this.decode(b, 1); return; }
+    // all'indietro: la sync word arriva per prima e rovesciata
+    let okb = true; for (let i = 0; i < 16; i++) if (b[i] !== fw[15 - i]) { okb = false; break; }
+    if (okb && this.bitsSeen >= 80) { const r = new Uint8Array(80); for (let i = 0; i < 64; i++) r[i] = b[79 - i]; this.decode(r, -1); }
+  }
+  decode(b, dir) {
+    const get = (pos, len) => { let v = 0; for (let i = 0; i < len; i++) v |= b[pos + i] << i; return v; };
+    const f = get(0, 4) + 10 * get(8, 2), s = get(16, 4) + 10 * get(24, 3), m = get(32, 4) + 10 * get(40, 3), h = get(48, 4) + 10 * get(56, 2);
+    if (f > 29 || s > 59 || m > 59 || h > 23) return;
+    const ub = [get(4, 4), get(12, 4), get(20, 4), get(28, 4), get(36, 4), get(44, 4), get(52, 4), get(60, 4)];
+    this.out.push({ h, m, s, f, df: b[10], color: b[11], ub, dir, bitP: this.P });
+  }
+}
+
+/*LTC_END*/
+const LTC_SRC = document.currentScript.textContent.split('/*LTC_' + 'BEGIN*/')[1].split('/*LTC_' + 'END*/')[0];
+const pad = (n) => String(n).padStart(2, '0');
+const tcStr = (t, df) => `${pad(t.h)}:${pad(t.m)}:${pad(t.s)}${df ? ';' : ':'}${pad(t.f)}`;
+
+// ---------- schede ----------
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+  $('p_gen').classList.toggle('hide', b.dataset.t !== 'gen'); $('p_read').classList.toggle('hide', b.dataset.t !== 'read');
+});
+
+// ---------- generatore ----------
+function parseTc(s, rate) {
+  const m = String(s).trim().match(/^(\d{1,2})[:;.](\d{1,2})[:;.](\d{1,2})[:;.](\d{1,2})$/);
+  if (!m) return null;
+  const t = { h: +m[1], m: +m[2], s: +m[3], f: +m[4] }, R = LTC_RATES[rate];
+  if (t.h > 23 || t.m > 59 || t.s > 59 || t.f >= R.base) return null;
+  if (R.df && t.s === 0 && t.f < 2 && t.m % 10 !== 0) t.f = 2;   // quei frame non esistono in drop frame
+  return t;
+}
+function genSettings() {
+  const rate = $('gRate').value;
+  let t;
+  if ($('gNow').checked) {
+    const d = new Date(), R = LTC_RATES[rate];
+    const secs = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000;
+    // drop frame segue l'orologio reale; gli altri partono con le stesse cifre dell'orologio
+    return { rate, start: Math.floor(secs * (R.df ? R.real : R.base)), ub: ubVals() };
+  }
+  t = parseTc($('gStart').value, rate);
+  if (!t) return null;
+  return { rate, start: ltcTcToFrames(t, rate), ub: ubVals() };
+}
+function ubVals() { const s = ($('gUb').value || '').replace(/[^0-9a-f]/gi, '').padEnd(8, '0').slice(0, 8); return [...s].map(c => parseInt(c, 16)); }
+$('gLvl').addEventListener('input', () => { $('gLvlTxt').textContent = '−' + Math.abs($('gLvl').value) + ' dBFS'; if (gNode) gNode.port.postMessage({ amp: dbToLin(+$('gLvl').value) }); });
+$('gStart').addEventListener('change', () => { const t = parseTc($('gStart').value, $('gRate').value); $('gStart').style.borderColor = t ? '' : 'var(--err)'; if (t) $('genTc').textContent = tcStr(t, LTC_RATES[$('gRate').value].df); });
+
+const GEN_WORKLET = () => LTC_SRC + `
+registerProcessor('ltcgen', class extends AudioWorkletProcessor {
+  constructor(o) { super(); const p = o.processorOptions; this.e = new LtcEncoder(sampleRate, p.rate, p.start, p.amp, p.ub); this.k = 0;
+    this.port.onmessage = (e) => { if ('amp' in e.data) this.e.amp = e.data.amp; }; }
+  process(i, outputs) { const o = outputs[0]; this.e.fill(o[0]); for (let c = 1; c < o.length; c++) o[c].set(o[0]);
+    if (++this.k >= 8) { this.k = 0; this.port.postMessage(this.e.currentTc()); } return true; }
+});`;
+let gCtx = null, gNode = null;
+$('gStart').dispatchEvent(new Event('change'));
+$('gRate').addEventListener('change', () => $('gStart').dispatchEvent(new Event('change')));
+async function refreshOut() { fillDeviceSelect($('gDev'), await listDevices('audiooutput'), 'Uscita predefinita'); }
+refreshOut();
+if (!('setSinkId' in AudioContext.prototype)) { $('gDev').disabled = true; $('gDev').title = 'Questo browser usa solo l\'uscita predefinita'; }
+$('gPlay').addEventListener('click', async () => {
+  if (gCtx) { gStop(); return; }
+  const s = genSettings();
+  if (!s) { $('gStatus').textContent = 'Partenza non valida: scrivila come 10:00:00:00.'; return; }
+  try {
+    gCtx = new AudioContext({ latencyHint: 'interactive' });
+    if ($('gDev').value && gCtx.setSinkId) { try { await gCtx.setSinkId($('gDev').value); } catch (e) {} }
+    if (s.rate && $('gNow').checked) s.start = genSettings().start;   // ricalcolo dopo l'avvio, per partire puntuali
+    gNode = await makeProcNode(gCtx, GEN_WORKLET(), 'ltcgen', { outputChannelCount: [1], processorOptions: { ...s, amp: dbToLin(+$('gLvl').value) } });
+    const df = LTC_RATES[s.rate].df;
+    gNode.port.onmessage = (e) => { $('genTc').textContent = tcStr(e.data, df); };
+    const merger = gCtx.createChannelMerger(2), ch = $('gCh').value;
+    if (ch === 'both' || ch === '0') gNode.connect(merger, 0, 0);
+    if (ch === 'both' || ch === '1') gNode.connect(merger, 0, 1);
+    merger.connect(gCtx.destination);
+    await gCtx.resume();
+    $('genTc').classList.add('live'); $('gPlay').textContent = '■ Ferma'; $('gPlay').classList.add('on');
+    $('gStatus').textContent = `${$('gRate').selectedOptions[0].text} fps · ${gCtx.sampleRate / 1000} kHz`;
+    ['gRate', 'gStart', 'gNow', 'gUb', 'gCh', 'gDev'].forEach(id => $(id).disabled = true);
+  } catch (e) { $('gStatus').textContent = 'Errore audio: ' + e.message; gStop(); }
+});
+function gStop() {
+  if (gCtx) gCtx.close(); gCtx = null; gNode = null;
+  $('genTc').classList.remove('live'); $('gPlay').textContent = '▶ Avvia LTC'; $('gPlay').classList.remove('on');
+  ['gRate', 'gStart', 'gNow', 'gUb', 'gCh'].forEach(id => $(id).disabled = false);
+  $('gDev').disabled = !('setSinkId' in AudioContext.prototype);
+}
+
+// esportazione a pezzi (anche file lunghi senza riempire la memoria)
+$('eBtn').addEventListener('click', async () => {
+  const s = genSettings(); if (!s) { $('eInfo').textContent = 'Partenza non valida.'; return; }
+  const sr = +$('eSr').value, bits = +$('eBits').value, mode = $('eCh').value, nch = mode === '1' ? 1 : 2, bps = bits / 8;
+  const n = Math.round(Math.min(240, Math.max(0.1, +$('eDur').value || 10)) * 60 * sr), dataLen = n * nch * bps;
+  if (dataLen > 4e9) { $('eInfo').textContent = 'Troppo lungo per un WAV: riduci la durata.'; return; }
+  const enc = new LtcEncoder(sr, s.rate, s.start, dbToLin(+$('gLvl').value), s.ub);
+  const hdr = new DataView(new ArrayBuffer(44)), w = (o, t) => { for (let i = 0; i < 4; i++) hdr.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); hdr.setUint32(4, 36 + dataLen, true); w(8, 'WAVE'); w(12, 'fmt '); hdr.setUint32(16, 16, true); hdr.setUint16(20, 1, true);
+  hdr.setUint16(22, nch, true); hdr.setUint32(24, sr, true); hdr.setUint32(28, sr * nch * bps, true); hdr.setUint16(32, nch * bps, true); hdr.setUint16(34, bits, true);
+  w(36, 'data'); hdr.setUint32(40, dataLen, true);
+  const parts = [hdr], CH = sr * 10, tmp = new Float32Array(CH);
+  for (let done = 0; done < n; done += CH) {
+    const len = Math.min(CH, n - done), x = tmp.subarray(0, len); enc.fill(x);
+    const out = new DataView(new ArrayBuffer(len * nch * bps)); let o = 0;
+    for (let i = 0; i < len; i++) for (let c = 0; c < nch; c++) {
+      const on = nch === 1 || (mode === 'L' && c === 0) || (mode === 'R' && c === 1);
+      const v = on ? x[i] : 0;
+      if (bits === 16) { out.setInt16(o, Math.round(v * 32767), true); o += 2; }
+      else { const q = Math.round(v * 8388607); out.setUint8(o, q & 255); out.setUint8(o + 1, (q >> 8) & 255); out.setUint8(o + 2, (q >> 16) & 255); o += 3; }
+    }
+    parts.push(out);
+    $('eInfo').textContent = `Genero… ${Math.round(done / n * 100)}%`;
+    await new Promise(r => setTimeout(r));
+  }
+  const t0 = ltcFramesToTc(s.start, s.rate), df = LTC_RATES[s.rate].df;
+  downloadBlob(new Blob(parts, { type: 'audio/wav' }), `LTC_${s.rate.replace('.', ',')}fps_${tcStr(t0, df).replace(/[:;]/g, '-')}.wav`);
+  $('eInfo').textContent = `Fatto: ${(dataLen / 1048576).toFixed(0)} MB.`;
+});
+
+// ---------- lettore ----------
+const READ_WORKLET = () => LTC_SRC + `
+registerProcessor('ltcread', class extends AudioWorkletProcessor {
+  constructor(o) { super(); this.d = new LtcDecoder(sampleRate); this.ch = o.processorOptions.ch; this.t = 0; this.pk = 0; this.k = 0;
+    this.port.onmessage = (e) => { if ('ch' in e.data) this.ch = e.data.ch; }; }
+  process(inputs) {
+    const inp = inputs[0]; if (!inp || !inp.length) return true;
+    const x = inp[Math.min(this.ch, inp.length - 1)];
+    for (let i = 0; i < x.length; i++) { this.d.push(x[i]); const a = x[i] < 0 ? -x[i] : x[i]; if (a > this.pk) this.pk = a;
+      if (this.d.out.length) { const f = this.d.out.shift(); f.at = this.t + i; this.port.postMessage({ f }); } }
+    this.t += x.length;
+    if (++this.k >= 16) { this.port.postMessage({ pk: this.pk, t: this.t, sr: sampleRate }); this.pk = 0; this.k = 0; }
+    return true;
+  }
+});`;
+let rCtx = null, rStream = null, rNode = null, rLast = null, rLastAt = 0, rJumps = 0, rHist = [], rLog = [], rSr = 48000, rNowT = 0;
+async function refreshIn() { fillDeviceSelect($('rDev'), await listDevices('audioinput'), 'Ingresso predefinito'); }
+refreshIn();
+$('rStart').addEventListener('click', async () => {
+  if (rCtx) { rStop(); return; }
+  try {
+    rStream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: $('rDev').value ? { exact: $('rDev').value } : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } } });
+  } catch (e) { $('rInfo').textContent = 'Permesso negato o ingresso non disponibile: ' + e.message; return; }
+  refreshIn();
+  rCtx = new AudioContext(); rSr = rCtx.sampleRate;
+  rNode = await makeProcNode(rCtx, READ_WORKLET(), 'ltcread', { numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete', processorOptions: { ch: +$('rCh').value } });
+  rCtx.createMediaStreamSource(rStream).connect(rNode);
+  rNode.port.onmessage = (e) => e.data.f ? onFrame(e.data.f) : onTick(e.data);
+  await rCtx.resume();
+  $('rStart').textContent = '■ Ferma'; $('rStart').classList.add('on');
+  $('rInfo').textContent = `${rStream.getAudioTracks()[0].label || 'Ingresso'} · ${rSr / 1000} kHz`;
+});
+$('rCh').addEventListener('change', () => rNode && rNode.port.postMessage({ ch: +$('rCh').value }));
+function rStop() {
+  if (rStream) rStream.getTracks().forEach(t => t.stop()); if (rCtx) rCtx.close();
+  rCtx = null; rStream = null; rNode = null;
+  $('rStart').textContent = '▶ Ascolta'; $('rStart').classList.remove('on'); setLost('Fermo');
+}
+$('rReset').addEventListener('click', () => { rJumps = 0; rMaxF = 0; rLog = []; $('rJumps').textContent = '0'; $('rLog').textContent = 'Nessuno.'; });
+function setLost(msg) { $('rTc').classList.add('lost'); $('rTc').classList.remove('live'); $('rState').textContent = msg; $('rState').className = 'warn'; }
+function guessRate(fps, df, maxF) {
+  const cands = [['23,976', 24000 / 1001], ['24', 24], ['25', 25], ['29,97', 30000 / 1001], ['30', 30]];
+  let best = cands[0]; for (const c of cands) if (Math.abs(c[1] - fps) < Math.abs(best[1] - fps)) best = c;
+  if (Math.abs(best[1] - fps) / fps > 0.02) return fmtNum(fps, 2) + ' (fuori standard)';
+  return best[0] + (df ? ' DF' : '');
+}
+let rMaxF = 0;
+function onFrame(f) {
+  rMaxF = Math.max(rMaxF, f.f);
+  if (rLast && rCtx) {
+    const B = rMaxF >= 25 ? 30 : rMaxF >= 24 ? 25 : 24;
+    const toN = (t) => f.df ? ltcTcToFrames(t, '29.97df') : ((t.h * 60 + t.m) * 60 + t.s) * B + t.f;
+    const diff = toN(f) - toN(rLast);
+    const wrap = Math.abs(diff) > 86000 * 24;   // mezzanotte
+    if (diff !== f.dir && !wrap) {
+      rJumps++; $('rJumps').textContent = rJumps;
+      rLog.unshift(`${new Date().toLocaleTimeString()} · ${tcStr(rLast, rLast.df)} → ${tcStr(f, f.df)}`); rLog = rLog.slice(0, 8);
+      $('rLog').innerHTML = rLog.map(esc).join('<br>');
+    }
+  }
+  rLast = f; rLastAt = f.at;
+  rHist.push(f.at); while (rHist.length && rHist[0] < f.at - rSr * 5) rHist.shift();
+  $('rTc').textContent = tcStr(f, f.df); $('rTc').classList.remove('lost'); $('rTc').classList.add('live');
+  $('rState').textContent = 'Agganciato'; $('rState').className = 'ok';
+  $('rDir').textContent = f.dir > 0 ? 'Avanti' : 'Indietro';
+  $('rUb').textContent = f.ub.map(v => v.toString(16).toUpperCase()).join('');
+  if (rHist.length > 10) { const fps = (rHist.length - 1) / ((rHist[rHist.length - 1] - rHist[0]) / rSr); $('rRate').textContent = guessRate(fps, f.df); }
+}
+function onTick(d) {
+  rNowT = d.t;
+  $('rLvl').textContent = d.pk > 0 ? fmtNum(linToDb(d.pk)) + ' dBFS' : '—';
+  if (!rLast || d.t - rLastAt > d.sr * 0.25) setLost(d.pk < 0.003 ? 'Nessun segnale' : 'Segnale, ma non è LTC');
+}
+</script>
+</body>
+</html>

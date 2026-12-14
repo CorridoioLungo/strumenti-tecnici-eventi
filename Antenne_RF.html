@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antenne RF: copertura, perdite e altezza</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  canvas.map { width: 100%; background: #0c0d0f; border: 1px solid var(--line); border-radius: 12px; touch-action: none; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); margin: 8px 0; align-items: center; }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+  .antlist button { width: 100%; text-align: left; margin-bottom: 6px; }
+  .antlist button.on { border-color: var(--accent); background: var(--panel2); }
+  .probe { font: 13px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  .chain td { font-size: 13px; }
+  .chain td.v { font: 600 13px ui-monospace, Consolas, monospace; text-align: right; white-space: nowrap; }
+  .chain tr.tot td { border-top: 2px solid var(--line); font-weight: 700; }
+  .barwrap { width: 120px; height: 10px; background: var(--bg); border-radius: 5px; position: relative; overflow: hidden; }
+  .barfill { position: absolute; top: 0; height: 100%; }
+  .msgs div { margin: 4px 0; font-size: 13px; }
+  .src a { color: var(--accent); }
+  table.cat td, table.cat th { font-size: 12px; }
+  .big2 { font: 600 30px/1.2 ui-monospace, Consolas, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Antenne RF: copertura, perdite e altezza</h1>
+  <p class="sub">Mappa 2D della copertura delle antenne per radiomicrofoni e in-ear, bilancio delle perdite tra antenna e ricevitore (cavi, T, splitter, distributori, combiner) e altezza minima delle antenne per tenere libero l'ellissoide di Fresnel. È una stima per capire dove mettere le antenne: non sostituisce la scansione e il coordinamento con Wireless Workbench.</p>
+
+  <div class="tabs" id="tabs">
+    <button data-t="map" class="on">Pianta e copertura</button>
+    <button data-t="chain">Catena e perdite</button>
+    <button data-t="fres">Altezza antenne (Fresnel)</button>
+    <button data-t="cat">Dati delle antenne</button>
+  </div>
+
+  <!-- ===================== PIANTA ===================== -->
+  <section id="p_map">
+    <div class="cols" style="margin-top:10px">
+      <div class="card">
+        <h2>Modalità</h2>
+        <label>Cosa stai calcolando
+          <select id="mode"><option value="rx">Radiomicrofoni (le antenne ricevono)</option><option value="iem">In-ear (le antenne trasmettono)</option></select></label>
+        <label>Frequenza (MHz) <input type="number" id="freq" value="600" min="100" max="2000"></label>
+      </div>
+      <div class="card">
+        <h2>Stanza</h2>
+        <div class="row">
+          <label>Larghezza (m) <input type="number" id="roomW" value="30" min="5" max="300"></label>
+          <label>Lunghezza (m) <input type="number" id="roomL" value="40" min="5" max="300"></label>
+        </div>
+        <div class="row">
+          <label>Palco: profondità (m) <input type="number" id="stageD" value="8" min="0" max="100"></label>
+          <label>Palco: larghezza (m) <input type="number" id="stageW" value="14" min="0" max="300"></label>
+        </div>
+        <label>Ambiente
+          <select id="env"><option value="2">Aperto, poche persone (n = 2)</option><option value="2.3" selected>Sala con pubblico (n = 2,3)</option><option value="2.7">Molto pieno, strutture metalliche (n = 2,7)</option><option value="3.2">Pessimo: tante pareti, pubblico denso (n = 3,2)</option></select></label>
+      </div>
+      <div class="card" id="txCard">
+        <h2 id="txTitle">Trasmettitore</h2>
+        <label id="txPwrL">Potenza <select id="txPwr"><option value="1">1 mW</option><option value="10" selected>10 mW</option><option value="20">20 mW</option><option value="50">50 mW</option><option value="100">100 mW</option></select></label>
+        <div class="row">
+          <label>Perdita del corpo (dB) <input type="number" id="body" value="10" min="0" max="30"></label>
+          <label>Altezza (m) <input type="number" id="txH" value="1.3" step="0.1" min="0" max="10"></label>
+        </div>
+        <label>Soglia: rumore RF di fondo o sensibilità (dBm) <input type="number" id="sens" value="-90" min="-120" max="-50"></label>
+        <span class="note" id="txNote"></span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div>
+        <canvas class="map" id="map"></canvas>
+        <div class="legend" id="legend"></div>
+        <div class="row noprint" style="margin-top:4px">
+          <label>Mostra <select id="show"><option value="best">Diversity: l'antenna migliore</option><option value="second">Diversity: la seconda migliore (dove ne copre una sola è rossa)</option><option value="sel">Solo l'antenna selezionata</option></select></label>
+        </div>
+        <p class="note">Trascina le antenne con il dito o il mouse. Tocca un punto vuoto per vedere il calcolo in quel punto. La freccia indica dove punta l'antenna.</p>
+      </div>
+      <div class="card">
+        <h2>Antenne</h2>
+        <div class="antlist" id="antList"></div>
+        <div class="row"><button class="ghost small" id="antAdd">+ Antenna</button><button class="ghost small" id="antDel">Elimina selezionata</button></div>
+        <div id="antEdit"></div>
+        <h2 style="margin-top:12px">Nel punto toccato</h2>
+        <div class="probe" id="probe">Tocca la pianta.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CATENA ===================== -->
+  <section id="p_chain" class="hide">
+    <p class="note" style="margin-top:10px">Ogni antenna ha la sua catena: dall'antenna al ricevitore per i radiomicrofoni, dal trasmettitore all'antenna per gli in-ear. Il totale entra nel calcolo della pianta.</p>
+    <div class="row" style="max-width:520px"><label>Antenna <select id="chainAnt"></select></label></div>
+    <div class="scroll"><table class="chain">
+      <thead><tr><th>#</th><th>Elemento</th><th>Dettagli</th><th style="text-align:right">dB</th><th>Totale</th><th></th><th></th></tr></thead>
+      <tbody id="chainRows"></tbody>
+    </table></div>
+    <div class="bar">
+      <select id="addType" style="max-width:320px"></select>
+      <button class="ghost small" id="chainAdd">+ Aggiungi alla catena</button>
+    </div>
+    <div class="msgs" id="chainMsgs"></div>
+    <details>
+      <summary>Perché una T perde più di uno splitter</summary>
+      <ul>
+        <li>Una T BNC collega in parallelo due ingressi da 50 Ω: la sorgente vede 25 Ω. Una parte del segnale torna indietro per il disadattamento (circa 0,5 dB) e il resto si divide in due (−3 dB). Ogni macchina riceve circa <b>−3,5 dB</b>, e con più T in fila le riflessioni si sommano in modo imprevedibile.</li>
+        <li>Uno splitter adattato come lo Shure UA221 limita la perdita di divisione a 3 dB e isola le uscite tra loro.</li>
+        <li>Le porte cascade passive dei ricevitori perdono 3 dB a ogni passaggio, quelle attive no.</li>
+        <li>Un distributore attivo (UA844/UA845, ASA) evita del tutto la perdita di divisione: è la soluzione giusta da tre ricevitori in su.</li>
+        <li>Gli amplificatori vanno vicino all'antenna, prima del cavo lungo: amplificare dopo una perdita alta amplifica anche il rumore. Il guadagno va scelto per compensare il cavo, non di più, per non sovraccaricare i ricevitori.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ===================== FRESNEL ===================== -->
+  <section id="p_fres" class="hide">
+    <div class="cols" style="margin-top:10px">
+      <div class="card">
+        <h2>Collegamento</h2>
+        <label>Frequenza (MHz) <input type="number" id="fF" value="600" min="100" max="2000"></label>
+        <label>Distanza antenna → trasmettitore più lontano (m) <input type="number" id="fD" value="30" min="1" max="500" step="0.5"></label>
+        <label>Altezza del trasmettitore dal pavimento della sala (palco + persona, m) <input type="number" id="fHt" value="2.5" step="0.1" min="0" max="20"></label>
+        <label>Zona libera richiesta
+          <select id="fK"><option value="0.6" selected>60% (regola pratica minima)</option><option value="0.8">80%</option><option value="1">100% (ideale)</option></select></label>
+      </div>
+      <div class="card">
+        <h2>Ostacoli</h2>
+        <label>Altezza del pubblico o delle persone in mezzo (m) <input type="number" id="fHo" value="1.8" step="0.1" min="0" max="10"></label>
+        <div class="row">
+          <label>Il pubblico inizia a (m dall'antenna) <input type="number" id="fX1" value="2" min="0" step="0.5"></label>
+          <label>e finisce a (m) <input type="number" id="fX2" value="24" min="0" step="0.5"></label>
+        </div>
+        <label>Altezza del soffitto o della struttura (m, 0 = all'aperto) <input type="number" id="fC" value="9" min="0" max="60" step="0.5"></label>
+      </div>
+      <div class="card">
+        <h2>Risultato</h2>
+        <div class="big2" id="fRes">—</div>
+        <div id="fTxt" class="note"></div>
+      </div>
+    </div>
+    <canvas class="map" id="fres" style="height:340px"></canvas>
+    <p class="note">Vista laterale. La linea è il percorso diretto tra antenna e trasmettitore. L'area colorata è la parte dell'ellissoide di Fresnel che deve restare libera. In rosso le parti toccate da pubblico o soffitto.</p>
+    <details>
+      <summary>Cos'è l'ellissoide di Fresnel</summary>
+      <ul>
+        <li>Il segnale radio non viaggia su una linea sottile ma in un "sigaro" attorno alla linea diretta: è la prima zona di Fresnel. Il raggio è massimo a metà strada e vale ½·√(λ·D).</li>
+        <li>Se teste, corpi, soffitti o strutture entrano in questa zona, il segnale cala e si creano cancellazioni, anche se le antenne "si vedono". La regola pratica è tenerne libero almeno il 60%.</li>
+        <li>A 600 MHz e 30 m di distanza il raggio massimo è circa 1,9 m: per questo le antenne vanno alte sopra il pubblico.</li>
+        <li>Il pubblico assorbe molto (il corpo umano è quasi tutto acqua): alzare le antenne di 1–2 m spesso vale più di un'antenna più potente.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ===================== CATALOGO ===================== -->
+  <section id="p_cat" class="hide">
+    <p class="note" style="margin-top:10px">Valori presi dalle schede tecniche dove disponibili. I dati in dBd sono convertiti in dBi (+2,15 dB). Le antenne a polarizzazione circolare (elicoidali, CP) perdono circa 3 dB con un trasmettitore a polarizzazione lineare: il tool ne tiene conto. Puoi modificare i valori di ogni antenna nella pianta.</p>
+    <div class="scroll"><table class="cat"><thead><tr><th>Antenna</th><th>Tipo</th><th>Guadagno</th><th>Apertura −3 dB</th><th>F/B</th><th>Polarizzazione</th><th>Amplificatore</th><th>Fonte</th></tr></thead><tbody id="catRows"></tbody></table></div>
+    <h2 style="margin-top:16px">Cavi (perdita per 100 m)</h2>
+    <div class="scroll"><table class="cat"><thead><tr><th>Cavo</th><th>400 MHz</th><th>700 MHz</th><th>900 MHz</th><th>1 GHz</th></tr></thead><tbody id="cabRows"></tbody></table></div>
+    <h2 style="margin-top:16px">Fonti</h2>
+    <ul class="src" id="srcList"></ul>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Ridisegna una tabella senza perdere il campo in cui l'utente ha appena cliccato.
+// (Il ridisegno avviene quando si esce da un campo: senza questo, il clic sul campo successivo andava perso.)
+function keepFocus(fn) {
+  setTimeout(() => {
+    const a = document.activeElement; let key = null;
+    if (a && a.dataset && a.dataset.k) {
+      const tr = a.closest('tr'), tb = tr && tr.parentElement;
+      if (tb && tb.id) key = { tb: tb.id, i: [...tb.children].indexOf(tr), k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd };
+    }
+    fn();
+    if (key) {
+      const tr = document.getElementById(key.tb) && document.getElementById(key.tb).children[key.i];
+      const el = tr && tr.querySelector(`[data-k="${key.k}"]`);
+      if (el && el !== document.activeElement) { el.focus(); try { if (key.s != null) el.setSelectionRange(key.s, key.e); } catch (e) {} }
+    }
+  });
+}
+
+const num = (v, d = 0) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : d; };
+const DBD = 2.15;
+
+// ---------------- CATALOGO ----------------
+// type: omni | dir | cp (circolare, -3 dB su trasmettitori lineari)
+const SRC = {
+  ua874: 'https://www.fullcompass.com/prod/211870-shure-ua874us-active-directional-antenna-with-integrated-amplifier-470-698mhz',
+  pa805: 'https://www.trewaudio.com/product/shure-pa805swb-passive-directional-antenna/',
+  ha8089: 'https://shop.solotech.com/products/shure-ha-8089-helical-antenna',
+  a1031: 'https://www.sennheiser.com/en-au/catalog/products/wireless-systems/a-1031-u',
+  adp: 'https://www.sennheiser.com/globalassets/digizuite/40850-en-ew-d_adp_uhf_product_specification_v1.1_en.pdf',
+  awm: 'https://sennheiser.com/globalassets/digizuite/44671-en-awm_antenna_product_specification_v1.0_en.pdf',
+  dfin: 'https://www.adorama.com/RFVDFIN.html',
+  cpbeam: 'https://www.adorama.com/rf-venue-cp-beam-antenna-black-fabric/p/rfvcpb',
+  cpstage: 'https://www.rfvenue.com/hubfs/Sales%20Content/CP%20Stage%20Training/CP%20Stage%20Antenna%20Specifications.pdf',
+  shconn: 'https://www.shure.com/en-IN/insights/all-about-wireless-rf-system-connectivity',
+  ua221: 'https://soundpro.com/products/shure-ua221',
+  pa821: 'https://www.trewaudio.com/product/shure-pa821b-eight-port-antenna-combiner/',
+  ac3200: 'https://www.sennheiser.com/globalassets/digizuite/41763-en-sp_1289_v1.0_ac_3200-ii_product_specification_de.pdf',
+  ac41: 'https://www.sennheiser.com/globalassets/digizuite/41637-en-sp_1187_v1.0_ac_41_product_specification_en.pdf',
+  asa3000: 'https://www.sennheiser.com/globalassets/digizuite/41762-en-sp_1288_v1.0_asa_3000_product_specification_en.pdf',
+  coax: 'https://eax.me/files/2019/11/coax-attenuation-chart-by-w4rp.pdf',
+  shcable: 'https://www.shure.com/en-US/insights/all-about-wireless-transmission-lines-part-i',
+};
+const ANTS = {
+  'Shure UA874 (attiva direzionale)':      { type: 'dir', g: 7.5, bw: 70, fb: 15, amp: [12, 6, 0, -6], src: 'ua874', note: 'Log-periodica, amplificatore +12/+6/0/−6 dB' },
+  'Shure PA805SWB (direzionale passiva)':  { type: 'dir', g: 6.5, bw: 100, fb: 15, src: 'pa805', note: 'Anche per trasmissione IEM' },
+  'Shure HA-8089 (elicoidale)':            { type: 'cp', g: 14, bw: 57, fb: 15, src: 'ha8089', note: 'Polarizzazione circolare' },
+  'Stilo ½ onda (UA8, UA820…)':            { type: 'omni', g: 2.15, bw: 360, fb: 0, src: '', note: 'Valore teorico di un dipolo' },
+  'Stilo ¼ onda (in dotazione)':           { type: 'omni', g: 0, bw: 360, fb: 0, src: '', note: 'Stima' },
+  'Sennheiser A 1031-U (omni passiva)':    { type: 'omni', g: 0, bw: 360, fb: 0, src: 'a1031', note: 'Anche per trasmissione IEM' },
+  'Sennheiser ADP UHF (direzionale)':      { type: 'dir', g: 5, bw: 100, fb: 14, src: 'adp', note: 'Anche per trasmissione IEM' },
+  'Sennheiser AWM UHF I (attiva)':         { type: 'dir', g: 3.5, bw: 120, fb: 6, amp: [10, 5, 0], src: 'awm', note: 'Guadagno amplificatore regolabile: imposta quello reale' },
+  'Sennheiser A 2003-UHF (direzionale)':   { type: 'dir', g: 6, bw: 90, fb: 12, src: '', note: 'Fuori produzione: valori stimati, verificali' },
+  'RF Venue Diversity Fin (lato LPDA)':    { type: 'dir', g: 5 + DBD, bw: 140, fb: 8, src: 'dfin', note: '5 dBd' },
+  'RF Venue Diversity Fin (lato dipolo)':  { type: 'dir', g: 1.8 + DBD, bw: 100, fb: 5, src: 'dfin', note: '1,8 dBd, polarizzazione orizzontale' },
+  'RF Venue CP Beam (elicoidale)':         { type: 'cp', g: 9 + DBD, bw: 66, fb: 10, src: 'cpbeam', note: '9 dBd, 63°×70°' },
+  'RF Venue CP Stage':                     { type: 'cp', g: 3, bw: 120, fb: 8, src: 'cpstage', note: 'Ipercardioide' },
+  'Personalizzata':                        { type: 'dir', g: 6, bw: 90, fb: 12, src: '', note: 'Inserisci i tuoi valori' },
+};
+// perdita dB/100 ft a 400, 700, 900, 1000 MHz (tabella W4RP); 9913 come riferimento per LMR-400
+const CABLES = {
+  'RG-58': [11.2, 16.9, 20.1, 21.5], 'RG-8X': [7.9, 11.0, 12.6, 13.5], 'RG-213': [4.8, 6.6, 7.7, 8.3],
+  'LMR-400 / Belden 9913': [2.6, 3.6, 4.2, 4.5], 'RG-174': [17.3, 26.0, 27.9, 32.0],
+};
+const CF = [400, 700, 900, 1000];
+function cableLossPerM(type, f) {
+  const t = CABLES[type]; if (!t) return 0;
+  const lx = CF.map(Math.log), ly = t.map(v => Math.log(v / 30.48)), x = Math.log(f);
+  let i = 0; if (x > lx[1]) i = 1; if (x > lx[2]) i = 2;
+  const k = (ly[i + 1] - ly[i]) / (lx[i + 1] - lx[i]);
+  return Math.exp(ly[i] + k * (x - lx[i]));
+}
+// elementi della catena
+const ITEMS = {
+  cable:   { label: 'Cavo coassiale', db: (it, f) => -cableLossPerM(it.cable, f) * it.len },
+  tee:     { label: 'T BNC (divisione non adattata)', db: () => -3.5 },
+  ua221:   { label: 'Splitter passivo Shure UA221', db: () => -3, src: 'shconn' },
+  split4:  { label: 'Splitter passivo 1:4', db: () => -7 },
+  casP:    { label: 'Porta cascade passiva (per passaggio)', db: () => -3, src: 'shconn' },
+  casA:    { label: 'Porta cascade attiva', db: () => 0, src: 'shconn' },
+  dist:    { label: 'Distributore attivo (UA844, UA845)', db: () => 0, src: 'shconn' },
+  asa3000: { label: 'Sennheiser ASA 3000 / EW-D ASA', db: () => 0, src: 'asa3000' },
+  amp:     { label: 'Amplificatore in linea', db: (it) => num(it.gain, 10) },
+  pa821:   { label: 'Combiner Shure PA421B / PA821B (ingresso)', db: () => 0, src: 'pa821' },
+  pa821x:  { label: 'Combiner Shure, porta di espansione passiva', db: () => -4, src: 'pa821' },
+  ac3200:  { label: 'Combiner Sennheiser AC 3200-II', db: () => 0, src: 'ac3200' },
+  ac3200h: { label: 'Combiner Sennheiser AC 3200-II High Gain', db: () => 3, src: 'ac3200' },
+  ac41:    { label: 'Combiner Sennheiser AC 41', db: () => 0, src: 'ac41' },
+  conn:    { label: 'Connettore / adattatore', db: () => -0.2 },
+  custom:  { label: 'Altro (valore manuale)', db: (it) => num(it.gain, 0) },
+};
+
+// ---------------- STATO ----------------
+const defState = () => ({
+  mode: 'rx', freq: 600, roomW: 30, roomL: 40, stageD: 8, stageW: 14, env: '2.3', txPwr: '10', body: 10, txH: 1.3, sens: -90,
+  ants: [
+    { name: 'A', model: 'Shure UA874 (attiva direzionale)', x: 9, y: 9.5, ang: 270, h: 3, ampSel: 6, chain: [{ t: 'cable', cable: 'RG-8X', len: 15 }, { t: 'dist' }] },
+    { name: 'B', model: 'Shure UA874 (attiva direzionale)', x: 21, y: 9.5, ang: 270, h: 3, ampSel: 6, chain: [{ t: 'cable', cable: 'RG-8X', len: 15 }, { t: 'dist' }] },
+  ],
+  sel: 0,
+  fres: { f: 600, D: 30, ht: 2.5, k: 0.6, ho: 1.8, x1: 2, x2: 24, c: 9 },
+});
+let S = store.get('rf_state', null) || defState();
+const save = () => store.set('rf_state', S);
+const spec = (a) => ({ ...ANTS[a.model] || ANTS['Personalizzata'], ...(a.custom || {}) });
+
+// ---------------- SCHEDE ----------------
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+  ['map', 'chain', 'fres', 'cat'].forEach(t => $('p_' + t).classList.toggle('hide', t !== b.dataset.t));
+  if (b.dataset.t === 'map') drawMap(); if (b.dataset.t === 'chain') renderChain(); if (b.dataset.t === 'fres') calcFres();
+});
+
+// ---------------- RADIO ----------------
+const fspl1m = (f) => 20 * Math.log10(f) - 27.55;   // perdita a 1 m, f in MHz
+function pathLoss(d, f, n) { d = Math.max(d, 0.5); return fspl1m(f) + 10 * n * Math.log10(d); }
+function patternDb(sp, offDeg) {
+  if (sp.type === 'omni') return 0;
+  const a = Math.abs(((offDeg + 540) % 360) - 180);
+  return Math.max(-12 * (a / sp.bw) ** 2, -(sp.fb || 15));
+}
+function chainDb(a, f) {
+  let t = 0; for (const it of a.chain || []) t += ITEMS[it.t] ? ITEMS[it.t].db(it, f) : 0;
+  return t;
+}
+function antTotalGain(a) { const sp = spec(a); return sp.amp && S.mode !== 'iem' ? num(a.ampSel, sp.amp[0]) : 0; }
+// livello ricevuto (dBm) nel punto (x,y) per l'antenna a
+function linkAt(a, x, y) {
+  const sp = spec(a), f = num(S.freq, 600);
+  const dx = x - a.x, dy = y - a.y, dh = num(S.txH, 1.3) - num(a.h, 3);
+  const d = Math.hypot(dx, dy, dh);
+  const bearing = Math.atan2(dy, dx) * 180 / Math.PI;
+  const off = bearing - a.ang;
+  const gAnt = sp.g + patternDb(sp, off) - (sp.type === 'cp' ? 3 : 0);
+  const pl = pathLoss(d, f, num(S.env, 2.3));
+  const ptx = 10 * Math.log10(num(S.txPwr, 10));
+  const chain = chainDb(a, f) + antTotalGain(a);
+  const rx = ptx - num(S.body, 10) + gAnt - pl + chain;
+  return { rx, d, off, gAnt, pl, ptx, chain };
+}
+// scala continua: rosso (sotto soglia) → arancio → giallo → verde → blu-verde (margine molto alto)
+const STOPS = [[-5, [170, 40, 50]], [0, [220, 70, 60]], [10, [235, 150, 60]], [20, [220, 210, 80]], [30, [90, 190, 100]], [45, [40, 150, 170]], [60, [50, 90, 180]]];
+function marginColor(m) {
+  if (m <= STOPS[0][0]) return STOPS[0][1];
+  for (let i = 1; i < STOPS.length; i++) if (m <= STOPS[i][0]) { const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], t = (m - a) / (b - a); return ca.map((v, k) => Math.round(v + (cb[k] - v) * t)); }
+  return STOPS[STOPS.length - 1][1];
+}
+
+// ---------------- PIANTA ----------------
+const cv = $('map'); let view = { s: 10, ox: 0, oy: 0 };
+function layout() {
+  const W = num(S.roomW, 30), L = num(S.roomL, 40), dpr = devicePixelRatio || 1;
+  const cssW = cv.clientWidth || 600, pad = 28;
+  const s = (cssW - pad * 2) / W, cssH = Math.min(L * s + pad * 2, 1400);
+  const s2 = Math.min(s, (cssH - pad * 2) / L);
+  cv.style.height = cssH + 'px'; cv.width = cssW * dpr; cv.height = cssH * dpr;
+  view = { s: s2 * dpr, ox: pad * dpr, oy: pad * dpr, dpr };
+}
+const toPx = (x, y) => [view.ox + x * view.s, view.oy + y * view.s];
+const toM = (px, py) => [(px - view.ox) / view.s, (py - view.oy) / view.s];
+let heat = null;
+function computeHeat() {
+  const W = num(S.roomW, 30), L = num(S.roomL, 40), step = Math.max(0.25, Math.max(W, L) / 160);
+  const nx = Math.ceil(W / step), ny = Math.ceil(L / step), sens = num(S.sens, -90), mode = $('show').value;
+  const img = new ImageData(nx, ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = (i + 0.5) * step, y = (j + 0.5) * step;
+    let vals = S.ants.map(a => linkAt(a, x, y).rx).sort((p, q) => q - p);
+    let v = mode === 'sel' ? linkAt(S.ants[S.sel] || S.ants[0], x, y).rx : mode === 'second' ? (vals[1] ?? -200) : vals[0];
+    if (!S.ants.length) v = -200;
+    const c = marginColor(v - sens), k = (j * nx + i) * 4;
+    img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 150;
+  }
+  heat = { img, nx, ny, step };
+}
+function drawMap() {
+  if ($('p_map').classList.contains('hide')) return;
+  layout(); computeHeat();
+  const g = cv.getContext('2d'), W = num(S.roomW, 30), L = num(S.roomL, 40);
+  g.clearRect(0, 0, cv.width, cv.height);
+  const off = document.createElement('canvas'); off.width = heat.nx; off.height = heat.ny; off.getContext('2d').putImageData(heat.img, 0, 0);
+  g.imageSmoothingEnabled = true;
+  const [x0, y0] = toPx(0, 0);
+  g.drawImage(off, x0, y0, heat.nx * heat.step * view.s, heat.ny * heat.step * view.s);
+  // griglia ogni 5 m
+  g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1;
+  g.fillStyle = '#9a9ea6'; g.font = `${10 * view.dpr}px system-ui`;
+  for (let x = 0; x <= W; x += 5) { const [p] = toPx(x, 0); g.beginPath(); g.moveTo(p, y0); g.lineTo(p, toPx(0, L)[1]); g.stroke(); g.fillText(x + ' m', p + 2, y0 - 6 * view.dpr); }
+  for (let y = 5; y <= L; y += 5) { const [, q] = toPx(0, y); g.beginPath(); g.moveTo(x0, q); g.lineTo(toPx(W, 0)[0], q); g.stroke(); g.fillText(y + '', 2, q + 3); }
+  // stanza e palco
+  g.strokeStyle = '#e8e9eb'; g.lineWidth = 2 * view.dpr; g.strokeRect(x0, y0, W * view.s, L * view.s);
+  const sw = Math.min(num(S.stageW, 14), W), sd = Math.min(num(S.stageD, 8), L);
+  if (sw > 0 && sd > 0) {
+    const [sx, sy] = toPx((W - sw) / 2, 0);
+    g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(sx, sy, sw * view.s, sd * view.s);
+    g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.5 * view.dpr; g.strokeRect(sx, sy, sw * view.s, sd * view.s);
+    g.fillStyle = '#fff'; g.font = `600 ${12 * view.dpr}px system-ui`; g.fillText('PALCO', sx + 6 * view.dpr, sy + 16 * view.dpr);
+  }
+  // antenne
+  S.ants.forEach((a, i) => {
+    const [px, py] = toPx(a.x, a.y), sp = spec(a), on = i === S.sel, r = 9 * view.dpr;
+    if (sp.type !== 'omni') {
+      const ang = a.ang * Math.PI / 180, half = Math.min(sp.bw, 179) / 2 * Math.PI / 180, R = 60 * view.dpr;
+      g.fillStyle = on ? 'rgba(63,182,168,.22)' : 'rgba(255,255,255,.12)';
+      g.beginPath(); g.moveTo(px, py); g.arc(px, py, R, ang - half, ang + half); g.closePath(); g.fill();
+      g.strokeStyle = on ? '#3fb6a8' : '#fff'; g.lineWidth = 2 * view.dpr;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(ang) * R * 0.8, py + Math.sin(ang) * R * 0.8); g.stroke();
+    }
+    g.fillStyle = on ? '#3fb6a8' : '#e8e9eb'; g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0b1a18'; g.font = `700 ${11 * view.dpr}px system-ui`; g.textAlign = 'center'; g.fillText(a.name, px, py + 4 * view.dpr); g.textAlign = 'left';
+  });
+  if (probePt) { const [px, py] = toPx(probePt[0], probePt[1]); g.strokeStyle = '#fff'; g.lineWidth = 2 * view.dpr; g.beginPath(); g.arc(px, py, 6 * view.dpr, 0, Math.PI * 2); g.stroke(); }
+  // legenda
+  const sens = num(S.sens, -90);
+  $('legend').innerHTML = `<span>Margine sopra la soglia di ${sens} dBm:</span>` + [[-5, 'sotto'], [0, '0'], [10, '10'], [20, '20'], [30, '30'], [45, '45'], [60, '60+ dB']]
+    .map(([m, t]) => `<span><span class="sw" style="background:rgb(${marginColor(m).join(',')})"></span>${t}</span>`).join('') + `<span>· sotto i 10 dB è a rischio</span>`;
+}
+
+// trascinamento e sonda
+let drag = null, probePt = null;
+cv.addEventListener('pointerdown', (e) => {
+  const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * view.dpr, py = (e.clientY - r.top) * view.dpr;
+  let hit = -1;
+  S.ants.forEach((a, i) => { const [ax, ay] = toPx(a.x, a.y); if (Math.hypot(ax - px, ay - py) < 18 * view.dpr) hit = i; });
+  if (hit >= 0) { drag = hit; S.sel = hit; cv.setPointerCapture(e.pointerId); renderAnts(); }
+  else { probePt = toM(px, py); showProbe(); drawMap(); }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (drag == null) return;
+  const r = cv.getBoundingClientRect(), [x, y] = toM((e.clientX - r.left) * view.dpr, (e.clientY - r.top) * view.dpr);
+  const a = S.ants[drag]; a.x = Math.round(Math.min(Math.max(0, x), num(S.roomW)) * 2) / 2; a.y = Math.round(Math.min(Math.max(0, y), num(S.roomL)) * 2) / 2;
+  drawMapThrottled(); renderAntEdit();
+});
+cv.addEventListener('pointerup', () => { if (drag != null) { drag = null; save(); drawMap(); showProbe(); } });
+let raf = 0; function drawMapThrottled() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; drawMap(); }); }
+function showProbe() {
+  if (!probePt) return;
+  const [x, y] = probePt, sens = num(S.sens, -90);
+  const lines = S.ants.map(a => {
+    const l = linkAt(a, x, y);
+    return `${a.name}: ${fmtNum(l.rx)} dBm (margine ${fmtNum(l.rx - sens)} dB)\n   distanza ${fmtNum(l.d)} m · fuori asse ${Math.round(Math.abs(((l.off + 540) % 360) - 180))}° · antenna ${fmtNum(l.gAnt)} dBi\n   percorso −${fmtNum(l.pl)} dB · catena ${l.chain >= 0 ? '+' : ''}${fmtNum(l.chain)} dB`;
+  });
+  $('probe').textContent = `Punto ${fmtNum(x)} m × ${fmtNum(y)} m\n` + (S.mode === 'iem' ? `Trasmettitore ${S.txPwr} mW → in-ear\n` : `Radiomicrofono ${S.txPwr} mW, corpo −${S.body} dB\n`) + lines.join('\n');
+}
+
+// pannello antenne
+function renderAnts() {
+  $('antList').innerHTML = S.ants.map((a, i) => `<button class="ghost ${i === S.sel ? 'on' : ''}" data-i="${i}"><b>${esc(a.name)}</b> · ${esc(a.model)}</button>`).join('');
+  $('antList').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { S.sel = +b.dataset.i; save(); renderAnts(); drawMap(); }));
+  renderAntEdit(); drawMap();
+}
+function renderAntEdit() {
+  const a = S.ants[S.sel]; if (!a) { $('antEdit').innerHTML = ''; return; }
+  const sp = spec(a);
+  const active = document.activeElement && $('antEdit').contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  if (active && active !== 'x' && active !== 'y') {   // durante la digitazione aggiorna solo le coordinate
+    $('antEdit').querySelector('[data-k=x]').value = a.x; $('antEdit').querySelector('[data-k=y]').value = a.y; return;
+  }
+  $('antEdit').innerHTML = `
+    <div class="row"><label>Nome <input type="text" data-k="name" value="${esc(a.name)}" maxlength="3"></label><label>Altezza (m) <input type="number" data-k="h" value="${a.h}" step="0.1"></label></div>
+    <label>Modello <select data-k="model">${Object.keys(ANTS).map(m => `<option ${m === a.model ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+    <div class="row"><label>X (m) <input type="number" data-k="x" value="${a.x}" step="0.5"></label><label>Y (m) <input type="number" data-k="y" value="${a.y}" step="0.5"></label></div>
+    ${sp.type !== 'omni' ? `<label>Direzione: <span id="angTxt">${a.ang}°</span> <input type="range" data-k="ang" min="0" max="359" value="${a.ang}"></label>` : ''}
+    ${sp.amp ? `<label>Guadagno amplificatore <select data-k="ampSel">${sp.amp.map(v => `<option value="${v}" ${num(a.ampSel) === v ? 'selected' : ''}>${v > 0 ? '+' : ''}${v} dB</option>`).join('')}</select></label>` : ''}
+    ${a.model === 'Personalizzata' ? `<div class="row"><label>Guadagno (dBi) <input type="number" data-c="g" value="${sp.g}" step="0.5"></label><label>Apertura (°) <input type="number" data-c="bw" value="${sp.bw}"></label><label>F/B (dB) <input type="number" data-c="fb" value="${sp.fb}"></label></div>` : ''}
+    ${sp.amp && S.mode === 'iem' ? '<div class="warn">Questa è un\'antenna attiva da ricezione: non si usa per trasmettere gli in-ear.</div>' : ''}
+    <span class="note">${esc(sp.note || '')} · ${fmtNum(sp.g)} dBi${sp.type === 'omni' ? ', omnidirezionale' : `, ${sp.bw}°`}${sp.type === 'cp' ? ', circolare (−3 dB su TX lineari)' : ''}. Catena: ${fmtNum(chainDb(a, num(S.freq, 600)))} dB di cavi e accessori${antTotalGain(a) ? `, ${fmtNum(chainDb(a, num(S.freq, 600)) + antTotalGain(a))} dB con l'amplificatore` : ''}.</span>`;
+  $('antEdit').querySelectorAll('[data-k]').forEach(el => el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
+    const k = el.dataset.k; a[k] = ['name', 'model'].includes(k) ? el.value : num(el.value);
+    if (k === 'ang') { $('angTxt').textContent = a.ang + '°'; save(); drawMapThrottled(); showProbe(); return; }
+    if (k === 'model') { const s2 = ANTS[a.model]; if (s2.amp) a.ampSel = s2.amp.includes(6) ? 6 : s2.amp[0]; }
+    save(); renderAnts(); showProbe();
+  }));
+  $('antEdit').querySelectorAll('[data-c]').forEach(el => el.addEventListener('change', () => { a.custom = a.custom || {}; a.custom[el.dataset.c] = num(el.value); save(); drawMap(); showProbe(); }));
+}
+$('antAdd').addEventListener('click', () => {
+  const names = 'ABCDEFGH'; const name = [...names].find(c => !S.ants.some(a => a.name === c)) || String(S.ants.length + 1);
+  S.ants.push({ name, model: 'Shure PA805SWB (direzionale passiva)', x: num(S.roomW) / 2, y: num(S.stageD) + 2, ang: 90, h: 3, chain: [{ t: 'cable', cable: 'RG-8X', len: 10 }] });
+  S.sel = S.ants.length - 1; save(); renderAnts();
+});
+$('antDel').addEventListener('click', () => { if (!S.ants.length) return; S.ants.splice(S.sel, 1); S.sel = Math.max(0, S.sel - 1); save(); renderAnts(); });
+
+// impostazioni generali
+const GEN = ['mode', 'freq', 'roomW', 'roomL', 'stageD', 'stageW', 'env', 'txPwr', 'body', 'txH', 'sens'];
+GEN.forEach(id => { $(id).value = S[id]; $(id).addEventListener('change', () => { S[id] = ['mode', 'env', 'txPwr'].includes(id) ? $(id).value : num($(id).value); save(); applyMode(); drawMap(); showProbe(); }); });
+$('show').addEventListener('change', drawMap);
+function applyMode() {
+  const iem = S.mode === 'iem';
+  $('txTitle').textContent = iem ? 'Trasmettitore in-ear e ricevitore' : 'Trasmettitore (microfono)';
+  $('txNote').textContent = (iem ? 'Potenza del trasmettitore in-ear. Il corpo copre anche l\'antenna del bodypack. ' : 'Bodypack o gelato in mano al musicista. Il corpo assorbe molto: 10 dB è una stima prudente. ')
+    + 'Come soglia usa il rumore di fondo misurato con la scansione nella zona delle tue frequenze: in sale con LED wall o trasmettitori TV può essere −85…−80 dBm.';
+  if (iem && ![...$('txPwr').options].some(o => o.value === '50')) {}
+}
+addEventListener('resize', drawMap);
+
+// ---------------- CATENA ----------------
+$('addType').innerHTML = Object.entries(ITEMS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('');
+$('chainAnt').addEventListener('change', () => { S.sel = +$('chainAnt').value; save(); renderChain(); });
+$('chainAdd').addEventListener('click', () => {
+  const a = S.ants[S.sel]; if (!a) return;
+  const t = $('addType').value, it = { t };
+  if (t === 'cable') { it.cable = 'RG-8X'; it.len = 10; }
+  if (t === 'amp') it.gain = 10; if (t === 'custom') it.gain = -1;
+  a.chain.push(it); save(); renderChain();
+});
+function renderChain() {
+  $('chainAnt').innerHTML = S.ants.map((a, i) => `<option value="${i}" ${i === S.sel ? 'selected' : ''}>${esc(a.name)} · ${esc(a.model)}</option>`).join('');
+  const a = S.ants[S.sel]; if (!a) { $('chainRows').innerHTML = ''; return; }
+  const f = num(S.freq, 600), sp = spec(a), iem = S.mode === 'iem';
+  const rows = [];
+  let tot = 0;
+  const push = (label, details, db, idx) => { tot += db; rows.push({ label, details, db, tot, idx }); };
+  // l'antenna attiva amplifica all'inizio (lato antenna)
+  if (sp.amp && !iem) push(`Amplificatore di ${a.model.split(' (')[0]}`, 'impostazione scelta nella pianta', antTotalGain(a), -1);
+  a.chain.forEach((it, i) => {
+    const d = ITEMS[it.t]; if (!d) return;
+    let det = '';
+    if (it.t === 'cable') det = `<select data-i="${i}" data-k="cable">${Object.keys(CABLES).map(c => `<option ${c === it.cable ? 'selected' : ''}>${c}</option>`).join('')}</select> <input type="number" data-i="${i}" data-k="len" value="${it.len}" min="0" step="1" style="width:80px"> m · ${fmtNum(cableLossPerM(it.cable, f) * 100)} dB/100 m a ${f} MHz`;
+    if (it.t === 'amp' || it.t === 'custom') det = `<input type="number" data-i="${i}" data-k="gain" value="${it.gain}" step="0.5" style="width:80px"> dB`;
+    if (d.src) det += ` <a href="${SRC[d.src]}" target="_blank" rel="noopener" class="note">fonte</a>`;
+    push(d.label, det, d.db(it, f), i);
+  });
+  const maxAbs = Math.max(12, ...rows.map(r => Math.abs(r.tot)));
+  $('chainRows').innerHTML = (iem ? `<tr><td></td><td colspan="6" class="note">Direzione: trasmettitore in-ear → elementi → antenna</td></tr>` : `<tr><td></td><td colspan="6" class="note">Direzione: antenna → elementi → ricevitore</td></tr>`)
+    + rows.map((r, n) => `<tr><td>${n + 1}</td><td>${esc(r.label)}</td><td>${r.details}</td><td class="v ${r.db < 0 ? 'err' : r.db > 0 ? 'ok' : ''}">${r.db > 0 ? '+' : ''}${fmtNum(r.db)}</td>
+      <td><div class="barwrap"><div class="barfill" style="left:50%;width:${Math.abs(r.tot) / maxAbs * 50}%;${r.tot < 0 ? `transform:translateX(-100%);background:var(--err)` : 'background:var(--ok)'}"></div></div></td>
+      <td class="v">${r.tot > 0 ? '+' : ''}${fmtNum(r.tot)}</td>
+      <td class="ctl">${r.idx >= 0 ? `<button class="ghost small" data-up="${r.idx}">↑</button><button class="ghost small" data-del="${r.idx}">✕</button>` : ''}</td></tr>`).join('')
+    + `<tr class="tot"><td></td><td colspan="2">Totale della catena</td><td class="v">${tot > 0 ? '+' : ''}${fmtNum(tot)} dB</td><td></td><td></td><td></td></tr>`;
+  $('chainRows').querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => { const it = a.chain[+el.dataset.i]; it[el.dataset.k] = el.dataset.k === 'cable' ? el.value : num(el.value); save(); keepFocus(renderChain); }));
+  $('chainRows').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { a.chain.splice(+b.dataset.del, 1); save(); renderChain(); }));
+  $('chainRows').querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.up; if (i > 0) { [a.chain[i - 1], a.chain[i]] = [a.chain[i], a.chain[i - 1]]; save(); renderChain(); } }));
+  // consigli
+  const msgs = [];
+  let lossBeforeAmp = 0, seenAmp = !!sp.amp && antTotalGain(a) > 0;
+  for (const it of a.chain) {
+    const v = ITEMS[it.t].db(it, f);
+    if (it.t === 'amp' && v > 0) seenAmp = true;
+    if (!seenAmp && v < 0) lossBeforeAmp += v;
+  }
+  const tees = a.chain.filter(i => i.t === 'tee').length;
+  if (tees) msgs.push(['warn', `${tees} T in catena: circa ${fmtNum(tees * 3.5)} dB persi solo nelle divisioni. Con 3 o più ricevitori usa un distributore attivo.`]);
+  if (!iem && lossBeforeAmp < -6 && a.chain.some(i => i.t === 'amp')) msgs.push(['warn', `Ci sono ${fmtNum(-lossBeforeAmp)} dB di perdita prima dell'amplificatore: spostalo vicino all'antenna, altrimenti amplifichi anche il rumore.`]);
+  if (!iem && tot > 3) msgs.push(['warn', `La catena guadagna ${fmtNum(tot)} dB: più del necessario. Abbassa il guadagno dell'antenna attiva o dell'amplificatore, l'eccesso può sovraccaricare i ricevitori.`]);
+  if (!iem && tot < -6) msgs.push(['err', `La catena perde ${fmtNum(-tot)} dB. Usa un cavo migliore, un'antenna attiva o un amplificatore in linea vicino all'antenna.`]);
+  if (!iem && tot >= -6 && tot <= 3) msgs.push(['ok', 'Catena equilibrata: le perdite sono compensate senza eccessi.']);
+  if (iem && tot < -6) msgs.push(['warn', `Tra trasmettitore e antenna si perdono ${fmtNum(-tot)} dB: tieni il combiner vicino all'antenna o usa un cavo a bassa perdita.`]);
+  const cab = a.chain.filter(i => i.t === 'cable').reduce((s, i) => s + num(i.len), 0);
+  if (cab > 15 && sp.amp == null && !a.chain.some(i => i.t === 'amp') && !iem) msgs.push(['warn', `${fmtNum(cab, 0)} m di cavo con un'antenna passiva: Shure consiglia un amplificatore in linea per tratte oltre i 15 m.`]);
+  $('chainMsgs').innerHTML = msgs.map(([c, t]) => `<div class="${c}">${c === 'ok' ? '✓' : '⚠'} ${esc(t)}</div>`).join('');
+}
+
+// ---------------- FRESNEL ----------------
+const FR = { fF: 'f', fD: 'D', fHt: 'ht', fK: 'k', fHo: 'ho', fX1: 'x1', fX2: 'x2', fC: 'c' };
+Object.entries(FR).forEach(([id, k]) => { $(id).value = S.fres[k]; $(id).addEventListener('input', () => { S.fres[k] = num($(id).value); save(); calcFres(); }); });
+function fresnelR(lambda, x, D) { return Math.sqrt(Math.max(0, lambda * x * (D - x) / D)); }
+function fresCheck(ha, P) {
+  const lambda = 299.792458 / P.f, N = 200; let low = Infinity, high = Infinity;
+  for (let i = 1; i < N; i++) {
+    const x = P.D * i / N, y = ha + (P.ht - ha) * x / P.D, r = P.k * fresnelR(lambda, x, P.D);
+    if (x >= P.x1 && x <= P.x2) low = Math.min(low, (y - r) - P.ho);
+    if (P.c > 0) high = Math.min(high, P.c - (y + r));
+  }
+  return { low, high };
+}
+function calcFres() {
+  const P = { ...S.fres }; P.f = Math.max(50, P.f); P.D = Math.max(1, P.D); P.x2 = Math.min(P.x2, P.D); P.x1 = Math.max(0, Math.min(P.x1, P.x2));
+  const lambda = 299.792458 / P.f, rMid = 0.5 * Math.sqrt(lambda * P.D);
+  let hMin = null;
+  for (let h = 0; h <= 60; h += 0.05) { if (fresCheck(h, P).low >= 0) { hMin = h; break; } }
+  let hMax = null;
+  if (P.c > 0) for (let h = 60; h >= 0; h -= 0.05) { if (fresCheck(h, P).high >= 0) { hMax = h; break; } }
+  let txt = `Raggio massimo della zona di Fresnel: ${fmtNum(rMid, 2)} m a metà strada (${fmtNum(P.k * rMid, 2)} m al ${Math.round(P.k * 100)}%). λ = ${fmtNum(lambda * 100, 0)} cm.`;
+  let res;
+  if (hMin == null) { res = 'non basta'; txt += ' Anche a 60 m non si libera la zona: avvicina le antenne o riduci la distanza.'; }
+  else if (P.c > 0 && (hMax == null || hMax < hMin)) { res = `${fmtNum(hMin, 1)} m`; txt += ` Ma con il soffitto a ${fmtNum(P.c, 1)} m la zona tocca il soffitto: non c'è un'altezza che liberi tutto. Riduci la distanza con più antenne o accetta il compromesso (meglio libero sotto, dove ci sono le persone).`; }
+  else { res = `≥ ${fmtNum(hMin, 1)} m`; txt += ` Monta l'antenna ad almeno ${fmtNum(hMin, 1)} m.` + (P.c > 0 ? ` Sotto il soffitto il limite è ${fmtNum(hMax, 1)} m: l'intervallo buono è ${fmtNum(hMin, 1)}–${fmtNum(hMax, 1)} m.` : ''); }
+  $('fRes').textContent = res; $('fTxt').textContent = txt;
+  drawFres(P, hMin == null ? 4 : hMin);
+}
+function drawFres(P, ha) {
+  const c = $('fres'), dpr = devicePixelRatio || 1, W = c.clientWidth * dpr, H = c.clientHeight * dpr;
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), lambda = 299.792458 / P.f;
+  const top = Math.max(P.c || 0, ha + 1 + 0.5 * Math.sqrt(lambda * P.D), 4) * 1.1, pad = 30 * dpr;
+  const sx = (W - pad * 2) / P.D, sy = (H - pad * 2) / top, s = Math.min(sx, sy * 3);
+  const X = (x) => pad + x * sx, Y = (y) => H - pad - y * sy;
+  g.fillStyle = '#9a9ea6'; g.font = `${11 * dpr}px system-ui`; g.strokeStyle = 'rgba(255,255,255,.08)';
+  for (let y = 0; y <= top; y += top > 15 ? 5 : 1) { g.beginPath(); g.moveTo(pad, Y(y)); g.lineTo(W - pad, Y(y)); g.stroke(); g.fillText(y + ' m', 2, Y(y) + 3); }
+  // pavimento, soffitto, pubblico
+  g.strokeStyle = '#e8e9eb'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(pad, Y(0)); g.lineTo(W - pad, Y(0)); g.stroke();
+  if (P.c > 0) { g.strokeStyle = '#9a9ea6'; g.setLineDash([8 * dpr, 6 * dpr]); g.beginPath(); g.moveTo(pad, Y(P.c)); g.lineTo(W - pad, Y(P.c)); g.stroke(); g.setLineDash([]); g.fillText('soffitto', W - pad - 50 * dpr, Y(P.c) - 6 * dpr); }
+  g.fillStyle = 'rgba(154,158,166,.35)'; g.fillRect(X(P.x1), Y(P.ho), (P.x2 - P.x1) * sx, P.ho * sy);
+  g.fillStyle = '#9a9ea6'; g.fillText('pubblico', X(P.x1) + 4 * dpr, Y(P.ho) - 6 * dpr);
+  // zona di Fresnel
+  const N = 120, up = [], dn = [];
+  for (let i = 0; i <= N; i++) { const x = P.D * i / N, y = ha + (P.ht - ha) * x / P.D, r = P.k * fresnelR(lambda, x, P.D); up.push([x, y + r]); dn.push([x, y - r]); }
+  g.fillStyle = 'rgba(63,182,168,.25)'; g.beginPath(); up.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(y))); dn.reverse().forEach(([x, y]) => g.lineTo(X(x), Y(y))); g.closePath(); g.fill();
+  // parti in conflitto
+  g.fillStyle = 'rgba(224,106,95,.75)';
+  for (let i = 0; i < N; i++) {
+    const x = P.D * (i + 0.5) / N, y = ha + (P.ht - ha) * x / P.D, r = P.k * fresnelR(lambda, x, P.D);
+    if (x >= P.x1 && x <= P.x2 && y - r < P.ho) g.fillRect(X(x - P.D / N / 2), Y(Math.min(P.ho, y + r)), P.D / N * sx + 1, (Math.min(P.ho, y + r) - Math.max(0, y - r)) * sy);
+    if (P.c > 0 && y + r > P.c) g.fillRect(X(x - P.D / N / 2), Y(y + r), P.D / N * sx + 1, (y + r - P.c) * sy);
+  }
+  g.strokeStyle = '#3fb6a8'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(X(0), Y(ha)); g.lineTo(X(P.D), Y(P.ht)); g.stroke();
+  // antenna e trasmettitore
+  g.fillStyle = '#3fb6a8'; g.beginPath(); g.arc(X(0), Y(ha), 6 * dpr, 0, 7); g.fill(); g.fillText(`antenna ${fmtNum(ha, 1)} m`, X(0) + 8 * dpr, Y(ha) - 8 * dpr);
+  g.fillStyle = '#e8e9eb'; g.beginPath(); g.arc(X(P.D), Y(P.ht), 6 * dpr, 0, 7); g.fill(); g.textAlign = 'right'; g.fillText(`trasmettitore ${fmtNum(P.ht, 1)} m · ${P.D} m`, X(P.D) - 8 * dpr, Y(P.ht) - 10 * dpr); g.textAlign = 'left';
+}
+
+// ---------------- CATALOGO (tabella) ----------------
+$('catRows').innerHTML = Object.entries(ANTS).filter(([k]) => k !== 'Personalizzata').map(([k, s]) => `<tr><td>${esc(k)}</td><td>${s.type === 'omni' ? 'omni' : s.type === 'cp' ? 'elicoidale / CP' : 'direzionale'}</td><td>${fmtNum(s.g)} dBi</td><td>${s.type === 'omni' ? '360°' : s.bw + '°'}</td><td>${s.fb ? s.fb + ' dB' : '—'}</td><td>${s.type === 'cp' ? 'circolare' : 'lineare'}</td><td>${s.amp ? s.amp.map(v => (v > 0 ? '+' : '') + v).join(' / ') + ' dB' : '—'}</td><td>${s.src ? `<a href="${SRC[s.src]}" target="_blank" rel="noopener">scheda</a>` : '<span class="warn">stima</span>'}</td></tr>`).join('');
+$('cabRows').innerHTML = Object.entries(CABLES).map(([k, v]) => `<tr><td>${k}</td>${v.map(x => `<td>${fmtNum(x / 30.48 * 100)} dB</td>`).join('')}</tr>`).join('');
+const SRC_NAMES = { ua874: 'Shure UA874 (Full Compass)', pa805: 'Shure PA805SWB (Trew Audio)', ha8089: 'Shure HA-8089 (Solotech)', a1031: 'Sennheiser A 1031-U', adp: 'Sennheiser ADP UHF, scheda tecnica', awm: 'Sennheiser AWM, scheda tecnica', dfin: 'RF Venue Diversity Fin (Adorama)', cpbeam: 'RF Venue CP Beam (Adorama)', cpstage: 'RF Venue CP Stage, scheda tecnica', shconn: 'Shure, All About Wireless: RF System Connectivity', ua221: 'Shure UA221', pa821: 'Shure PA821B (Trew Audio)', ac3200: 'Sennheiser AC 3200-II, scheda tecnica', ac41: 'Sennheiser AC 41, scheda tecnica', asa3000: 'Sennheiser ASA 3000, scheda tecnica', coax: 'Tabella attenuazione coassiali (W4RP)', shcable: 'Shure, All About Wireless: Transmission Lines' };
+$('srcList').innerHTML = Object.entries(SRC).map(([k, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(SRC_NAMES[k] || k)}</a></li>`).join('');
+
+// ---------------- AVVIO ----------------
+applyMode(); renderAnts(); calcFres();
+</script>
+</body>
+</html>

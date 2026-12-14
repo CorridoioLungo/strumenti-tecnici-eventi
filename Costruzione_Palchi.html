@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costruzione palchi: Layher e Fast Stage</title>
+<style>
+  :root {
+    --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
+    --accent: #3fb6a8; --accent-ink: #0b1a18; --warn: #e0a04a; --err: #e06a5f; --ok: #6cc47a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  select, input[type=number], input[type=text], input[type=date], input[type=time] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; min-width: 0; width: 100%;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .row > * { flex: 1 1 110px; }
+  .hide { display: none !important; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; background: var(--accent); color: var(--accent-ink); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.danger { background: var(--err); color: #1a0b09; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 14px; }
+  .muted { color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); }
+  .warn { color: var(--warn); } .err { color: var(--err); } .ok { color: var(--ok); }
+  .big { font: 600 44px/1.1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .02em; }
+  .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td input[type=text], td input[type=number], td select { padding: 4px 6px; border-radius: 6px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11px; }
+    main { max-width: none; padding: 0; }
+    .noprint, details, .bar, button { display: none !important; }
+    table { border: 1px solid #999; background: #fff; }
+    th, td { border-bottom: 1px solid #bbb; color: #000; }
+    th { color: #333; }
+    td input, td select { border: 0 !important; background: none !important; color: #000 !important; padding: 0 !important; -webkit-appearance: none; appearance: none; }
+    .card { background: #fff; border-color: #999; }
+    .print-only { display: block !important; }
+  }
+  .print-only { display: none; }
+
+  canvas.plan { width: 100%; background: #0c0d0f; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .kpi div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .kpi b { display: block; font: 600 20px/1.3 ui-monospace, Consolas, monospace; }
+  .kpi span { font-size: 12px; color: var(--muted); }
+  td.n { text-align: right; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-right: 6px; border: 1px solid rgba(255,255,255,.3); }
+  .msgs div { margin: 4px 0; font-size: 13px; }
+  .safety { border: 1px solid var(--warn); background: rgba(224,160,74,.08); border-radius: 12px; padding: 10px 14px; font-size: 13px; margin: 10px 0; }
+  .sys-only { }
+  tr.grp td { background: var(--panel2); font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .colors label { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+  @media print { canvas.plan { display: none; } img.planimg { display: block !important; width: 100%; border: 1px solid #999; } .safety { border-color: #999; } }
+  img.planimg { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Costruzione palchi</h1>
+  <p class="sub">Layher Allround con pedane Event, Layher con travi H20 e tavole, Fast Stage 1×1. Calcola la griglia, la distinta dei pezzi con i pesi, la pianta, le basette per l'altezza e i dislivelli, e i carichi indicativi sugli appoggi.</p>
+
+  <div class="safety">⚠ Strumento di preventivazione e preparazione del materiale. Non è un calcolo strutturale: per palchi aperti al pubblico serve il progetto e la verifica di un tecnico abilitato secondo le norme in vigore e le istruzioni di montaggio del produttore.</div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Sistema</h2>
+      <label>Tipo di palco
+        <select id="sys">
+          <option value="event">Layher Allround + pedane Event</option>
+          <option value="h20">Layher Allround + travi H20 e tavole</option>
+          <option value="fast">Fast Stage 1×1 (moduli 2×2)</option>
+        </select></label>
+      <div class="row">
+        <label>Larghezza (m) <input type="number" id="W" value="12" min="1" step="0.01"></label>
+        <label>Profondità (m) <input type="number" id="D" value="8" min="1" step="0.01"></label>
+      </div>
+      <label>Altezza del piano di calpestio (m) <input type="number" id="H" value="1.2" min="0.2" max="10" step="0.01"></label>
+      <label>Carico di progetto (kN/m²)
+        <select id="q"><option value="5">5,0 kN/m² (500 kg/m²)</option><option value="7.5" selected>7,5 kN/m² (750 kg/m²)</option><option value="3">3,0 kN/m² (pedana, uso leggero)</option></select></label>
+    </div>
+
+    <div class="card" id="cardEvent">
+      <h2>Layher Event</h2>
+      <label>Modulo
+        <select id="evMod">
+          <option value="EV104" selected>EV 104 · campata 2,07 × 2,07 · pedane 1,04 × 2,07</option>
+          <option value="EV100">EV 100 · campata 2,00 × 2,00 · pedane 1,00 × 2,00</option>
+          <option value="EV86">EV 86 · campata 2,57 × 2,07 · pedane 0,86 × 2,07</option>
+          <option value="EV86P">EV 86+ · come EV 86 con rinforzo trasversale</option>
+          <option value="EV86Q">EV 86Q · campata 2,57 × 2,57 · pedane 0,86 × 2,57</option>
+        </select></label>
+      <label>Traversi Event orientati lungo
+        <select id="evDir"><option value="x">la larghezza del palco</option><option value="y">la profondità del palco</option></select></label>
+      <label>Spessore dal piano al nodo superiore (m) <input type="number" id="evThk" value="0.20" step="0.01" min="0"></label>
+      <span class="note" id="evNote"></span>
+    </div>
+
+    <div class="card hide" id="cardH20">
+      <h2>Layher + travi H20</h2>
+      <div class="row">
+        <label>Campata lungo la larghezza (m) <select id="hLx"></select></label>
+        <label>Campata lungo la profondità (m) <select id="hLy"></select></label>
+      </div>
+      <label>Le travi corrono lungo
+        <select id="hDir"><option value="y">la profondità (appoggiate sui correnti in larghezza)</option><option value="x">la larghezza (appoggiate sui correnti in profondità)</option></select></label>
+      <div class="row">
+        <label>Interasse travi (m) <input type="number" id="hSp" value="0.50" step="0.05" min="0.2" max="1"></label>
+        <label>Travi disponibili (m) <input type="text" id="hBeams" value="2.50, 3.00"></label>
+      </div>
+      <div class="row">
+        <label>Tavola: lunghezza (m) <input type="number" id="bL" value="2.00" step="0.01"></label>
+        <label>larghezza (m) <input type="number" id="bW" value="0.50" step="0.01"></label>
+        <label>peso (kg/m²) <input type="number" id="bKg" value="13" step="0.5"></label>
+      </div>
+      <label>Spessore dal piano al nodo superiore (m) <input type="number" id="hThk" value="0.30" step="0.01" min="0"></label>
+      <span class="note">Tavola predefinita: pannello 3 strati 2,00 × 0,50 m, 27 mm. Cambia misure e peso con quelli delle vostre tavole.</span>
+    </div>
+
+    <div class="card hide" id="cardFast">
+      <h2>Fast Stage</h2>
+      <div class="row">
+        <label>Peso pedana 1×1 (kg) <input type="number" id="fDeck" value="20" step="0.5"></label>
+        <label>Peso gamba (kg) <input type="number" id="fLeg" value="2.5" step="0.1"></label>
+        <label>Peso cavalla (kg) <input type="number" id="fCav" value="6" step="0.1"></label>
+      </div>
+      <div class="row">
+        <label>Gambe per modulo 2×2 <input type="number" id="fLegsMod" value="4" min="1" max="9"></label>
+        <label>Cavalle per modulo 2×2 <input type="number" id="fCavMod" value="4" min="0" max="12"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="fShared"> Gambe e cavalle condivise tra moduli vicini</label>
+      <label>Altezze delle gambe disponibili (m) <input type="text" id="fLegs" value="0.20, 0.40, 0.60, 0.80, 1.00"></label>
+      <label>Spessore pedana (m) <input type="number" id="fThk" value="0.10" step="0.01"></label>
+      <span class="note">Non ho trovato dati pubblici del sistema Fast Stage: i pesi sono di esempio, mettete quelli reali e il conteggio di gambe e cavalle del vostro modulo.</span>
+    </div>
+
+    <div class="card">
+      <h2>Terreno e accessori</h2>
+      <div class="row">
+        <label>Dislivello lungo la larghezza (cm) <input type="number" id="slX" value="0" step="1"></label>
+        <label>Dislivello lungo la profondità (cm) <input type="number" id="slY" value="0" step="1"></label>
+      </div>
+      <span class="note">Positivo se il terreno sale verso destra e verso il fondo del palco (guardando dal pubblico).</span>
+      <label>Parapetti
+        <select id="rail"><option value="none">Nessuno</option><option value="back">Solo fondo</option><option value="3" selected>Fondo e lati</option><option value="all">Tutti i lati</option></select></label>
+      <label class="layher">Diagonali sul perimetro
+        <select id="diag"><option value="1">In ogni campata</option><option value="2" selected>Una campata ogni due</option><option value="3">Una campata ogni tre</option><option value="0">Nessuna (pedane basse)</option></select></label>
+    </div>
+  </div>
+
+  <div class="kpi" id="kpi"></div>
+  <div class="msgs" id="msgs"></div>
+
+  <div class="tabs" id="tabs">
+    <button data-t="plan" class="on">Pianta</button>
+    <button data-t="bom">Distinta</button>
+    <button data-t="jack">Altezze e basette</button>
+    <button data-t="load">Carichi</button>
+    <button data-t="set">Colori</button>
+  </div>
+
+  <section id="p_plan">
+    <div class="row noprint" style="margin:8px 0"><label class="check"><input type="checkbox" id="showDeck" checked> Mostra il piano (pedane, travi, tavole)</label><button class="ghost small" id="prPlan">Stampa / PDF</button></div>
+    <canvas class="plan" id="plan"></canvas>
+    <img class="planimg" id="planImg" alt="Pianta">
+    <p class="note">Vista dall'alto, pubblico in basso. I correnti sono colorati con il vostro codice colori per lunghezza. I punti sono i montanti.</p>
+  </section>
+
+  <section id="p_bom" class="hide">
+    <div class="bar noprint"><button class="ghost small" id="bomCsv">Esporta CSV</button><button class="ghost small" id="prBom">Stampa / PDF</button></div>
+    <div class="scroll"><table><thead><tr><th>Componente</th><th>Misura</th><th style="text-align:right">Q.tà</th><th style="text-align:right">Peso cad. (kg)</th><th style="text-align:right">Peso tot. (kg)</th><th>Codice</th></tr></thead><tbody id="bomRows"></tbody></table></div>
+    <p class="note">Pesi e codici Layher dai cataloghi Allround ed Event. Il numero di livelli di correnti e di diagonali è una stima: segui le istruzioni di montaggio e il calcolo per la tua altezza.</p>
+  </section>
+
+  <section id="p_jack" class="hide">
+    <p class="note" style="margin-top:8px" id="jackIntro"></p>
+    <div class="scroll"><table><thead id="jackHead"></thead><tbody id="jackRows"></tbody></table></div>
+  </section>
+
+  <section id="p_load" class="hide">
+    <div class="scroll"><table><thead><tr><th>Voce</th><th style="text-align:right">Valore</th><th>Note</th></tr></thead><tbody id="loadRows"></tbody></table></div>
+    <p class="note">Carichi verticali per area di influenza: carico di progetto più il peso proprio del palco. Non comprendono vento, carichi orizzontali, appendimenti, coperture o carichi concentrati (subwoofer, regie, americane): quelli vanno calcolati a parte.</p>
+  </section>
+
+  <section id="p_set" class="hide">
+    <p class="note" style="margin-top:8px">Il vostro codice colori per le lunghezze Layher. Lo usano la pianta e la distinta, e resta salvato in questo browser.</p>
+    <div class="colors" id="colors"></div>
+    <div class="bar"><button class="ghost small" id="colReset">Ripristina i colori</button></div>
+  </section>
+
+  <details>
+    <summary>Come calcola</summary>
+    <ul>
+      <li><b>Griglia</b>: per le pedane Event la campata è quella del modulo. Per le travi H20 scegli tu le campate, e l'ultima si adatta con il corrente più vicino al resto.</li>
+      <li><b>Montanti e basette</b>: i nodi dei montanti sono ogni 0,5 m. La basetta recupera la differenza: basetta 60 fino a 41 cm di corsa, basetta 80 fino a 55 cm. Con il dislivello ogni punto può avere un montante diverso.</li>
+      <li><b>Correnti</b>: un livello a terra, uno sotto il piano e livelli intermedi in modo che tra due livelli non ci siano più di 2 m.</li>
+      <li><b>Travi H20</b>: verifica indicativa a flessione, taglio e freccia con i valori della trave Doka H20 top (M 5 kNm, Q 11 kN, EI 450 kNm²).</li>
+      <li><b>Fast Stage</b>: modulo 2×2 con quattro pedane 1×1. Gambe e cavalle per modulo si impostano, perché dipendono dal vostro sistema.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>Fonti</summary>
+    <ul>
+      <li><a href="https://byggematerialer.dk/layher-allround-scaffolding-1391401/fil-files/EN_Allround_Catalogue.pdf" target="_blank" rel="noopener">Layher, catalogo Allround (pesi e codici)</a></li>
+      <li><a href="https://byggematerialer.dk/layher-event-systems-1391399/fil-files/EN_Event_Catalogue.pdf" target="_blank" rel="noopener">Layher, catalogo Event Systems (moduli EV, pedane, traversi)</a></li>
+      <li><a href="https://www.layher.com/en/products/speedyscaf/overlay_eventboden" target="_blank" rel="noopener">Layher, Event deck T16 (carichi ammessi)</a></li>
+      <li><a href="https://www.doka.com/web/media/files/doka_beam_h20top_en.pdf" target="_blank" rel="noopener">Doka, trave H20 top (dati tecnici)</a></li>
+    </ul>
+  </details>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
+const dbToLin = (db) => Math.pow(10, db / 20);
+const linToDb = (x) => x > 0 ? 20 * Math.log10(x) : -Infinity;
+
+// Crea un nodo di elaborazione audio dal codice di un AudioWorklet scritto in questa pagina.
+// Prova in ordine: blob (siti HTTPS), data: (file aperti con doppio clic), e infine ScriptProcessor
+// (vecchio ma supportato ovunque), così il tool funziona su qualsiasi browser e anche offline.
+async function makeProcNode(ctx, code, name, opts) {
+  ctx._mods = ctx._mods || {};
+  if (ctx._mods[name] === undefined) {
+    ctx._mods[name] = false;
+    if (ctx.audioWorklet) {
+      const urls = [URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), 'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))];
+      for (const u of urls) { try { await ctx.audioWorklet.addModule(u); ctx._mods[name] = true; break; } catch (e) {} }
+      URL.revokeObjectURL(urls[0]);
+    }
+  }
+  if (ctx._mods[name]) return new AudioWorkletNode(ctx, name, opts);
+  return fallbackProcNode(ctx, code, name, opts);
+}
+function fallbackProcNode(ctx, code, name, opts) {
+  let Cls = null;
+  const ch = new MessageChannel();
+  class AWP { constructor() { this.port = ch.port2; } }
+  new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor', code)(ctx.sampleRate, (n, c) => { if (n === name) Cls = c; }, AWP);
+  const proc = new Cls({ processorOptions: opts.processorOptions || {} });
+  const nIn = opts.numberOfInputs === undefined ? 1 : opts.numberOfInputs;
+  const nOut = opts.numberOfOutputs === 0 ? 0 : ((opts.outputChannelCount || [1])[0]);
+  const sp = ctx.createScriptProcessor(2048, nIn ? (opts.channelCount || 2) : 1, Math.max(1, nOut));
+  sp.onaudioprocess = (e) => {
+    const ib = e.inputBuffer, ob = e.outputBuffer;
+    const ins = nIn ? [Array.from({ length: ib.numberOfChannels }, (_, i) => ib.getChannelData(i))] : [];
+    const outs = nOut ? [Array.from({ length: ob.numberOfChannels }, (_, i) => ob.getChannelData(i))] : [];
+    proc.process(ins, outs, {});
+  };
+  if (!nOut) { const g = ctx.createGain(); g.gain.value = 0; sp.connect(g); g.connect(ctx.destination); }
+  sp.port = ch.port1; ch.port1.start(); ch.port2.start();
+  sp.fallback = true;
+  return sp;
+}
+
+// WAV PCM 16/24 bit senza tag
+function encodeWav(chans, rate, bits) {
+  const ch = chans.length, n = chans[0].length, bps = bits / 8, dataLen = n * ch * bps;
+  const buf = new ArrayBuffer(44 + dataLen), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < 4; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); w(8, 'WAVE');
+  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * ch * bps, true); v.setUint16(32, ch * bps, true); v.setUint16(34, bits, true);
+  w(36, 'data'); v.setUint32(40, dataLen, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) {
+    let x = chans[c][i]; x = x > 1 ? 1 : x < -1 ? -1 : x;
+    if (bits === 16) { v.setInt16(o, Math.round(x * 32767), true); o += 2; }
+    else { const s = Math.round(x * 8388607); v.setUint8(o, s & 255); v.setUint8(o + 1, (s >> 8) & 255); v.setUint8(o + 2, (s >> 16) & 255); o += 3; }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// Elenco dei dispositivi audio. I nomi compaiono solo dopo aver dato il permesso al microfono.
+async function listDevices(kind) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === kind);
+}
+async function unlockDeviceNames() {
+  try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return true; }
+  catch (e) { return false; }
+}
+function fillDeviceSelect(sel, devices, label) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>` + devices.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => `<option value="${d.deviceId}">${(d.label || 'Dispositivo ' + (i + 1)).replace(/</g, '&lt;')}</option>`).join('');
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+// Salvataggio leggero nel browser
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+function saveJsonFile(obj, name) { downloadBlob(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }), name); }
+function pickFile(accept) {
+  return new Promise((res) => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+    i.onchange = () => res(i.files[0] || null); i.click();
+  });
+}
+function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '');
+  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur.replace(/\r$/, '')); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Ridisegna una tabella senza perdere il campo in cui l'utente ha appena cliccato.
+// (Il ridisegno avviene quando si esce da un campo: senza questo, il clic sul campo successivo andava perso.)
+function keepFocus(fn) {
+  setTimeout(() => {
+    const a = document.activeElement; let key = null;
+    if (a && a.dataset && a.dataset.k) {
+      const tr = a.closest('tr'), tb = tr && tr.parentElement;
+      if (tb && tb.id) key = { tb: tb.id, i: [...tb.children].indexOf(tr), k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd };
+    }
+    fn();
+    if (key) {
+      const tr = document.getElementById(key.tb) && document.getElementById(key.tb).children[key.i];
+      const el = tr && tr.querySelector(`[data-k="${key.k}"]`);
+      if (el && el !== document.activeElement) { el.focus(); try { if (key.s != null) el.setSelectionRange(key.s, key.e); } catch (e) {} }
+    }
+  });
+}
+
+const num = (v, d = 0) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : d; };
+const r2 = (x) => Math.round(x * 100) / 100;
+const fm = (x, d = 2) => fmtNum(x, d);
+const LEN = (x) => fmtNum(Number(x), 2);
+
+// ---------------- CATALOGO LAYHER (pesi kg, codici) ----------------
+const STD = { 0.5: [2.7, '2617.050'], 1.0: [4.9, '2617.100'], 1.5: [7.1, '2617.150'], 2.0: [9.3, '2617.200'], 2.5: [11.5, '2617.250'], 3.0: [13.7, '2617.300'], 4.0: [18.1, '2617.400'] };
+const OLEDGER = { 0.73: [2.9, '2601.073'], 1.09: [4.0, '2601.109'], 1.57: [5.5, '2601.157'], 2.07: [7.0, '2601.207'], 2.57: [8.5, '2601.257'], 3.07: [10.1, '2601.307'], 2.0: [6.8, '—'], 2.5: [8.3, '—'] };
+const UREINF = { 1.57: [9.4, '2618.157'], 2.07: [12.7, '2618.207'], 2.57: [15.7, '2618.257'], 3.07: [19.0, '2618.307'], 2.0: [12.5, '2618.200'], 2.5: [15.5, '2618.250'] };
+const DIAG = { 0.73: [7.1, '2683.073'], 1.09: [7.6, '2683.109'], 1.57: [8.2, '2683.157'], 2.0: [9.1, '2683.200'], 2.07: [9.2, '2683.207'], 2.57: [10.0, '2683.257'], 3.07: [11.1, '2683.307'] };
+const TOE = { 0.73: [1.8, '2644.073'], 1.09: [2.5, '2644.109'], 1.57: [3.4, '2644.157'], 2.07: [4.4, '2644.207'], 2.57: [5.4, '2644.257'], 3.07: [6.3, '2644.307'], 2.0: [4.3, '—'] };
+const JACK = { 60: { kg: 3.6, code: '4001.060', travel: 0.41 }, 80: { kg: 4.9, code: '4002.080', travel: 0.55 } };
+const COLLAR = { kg: 1.41, code: '2602.000', h: 0.24 };
+const EVMOD = {
+  EV104: { bx: 2.07, by: 2.07, deck: [1.04, 2.07], per: 2, tr: 2.07, trKg: 12.0, trCode: '5400.050', deckKg: 34.27, deckCode: '5402.209', load: 7.5 },
+  EV100: { bx: 2.00, by: 2.00, deck: [1.00, 2.00], per: 2, tr: 2.00, trKg: 11.4, trCode: '5400.040', deckKg: 32.52, deckCode: '5402.206', load: 7.5 },
+  EV86:  { bx: 2.57, by: 2.07, deck: [0.86, 2.07], per: 3, tr: 2.57, trKg: 14.6, trCode: '5400.070', deckKg: 30.21, deckCode: '5402.202', load: 5.0 },
+  EV86P: { bx: 2.57, by: 2.07, deck: [0.86, 2.07], per: 3, tr: 2.57, trKg: 14.6, trCode: '5400.070', deckKg: 30.21, deckCode: '5402.202', load: 7.5, support: true },
+  EV86Q: { bx: 2.57, by: 2.57, deck: [0.86, 2.57], per: 3, tr: 2.57, trKg: 14.6, trCode: '5400.070', deckKg: 36.68, deckCode: '5402.204', load: 5.0 },
+};
+const H20 = { M: 5.0, Q: 11.0, EI: 450, kgm: 5.2 };
+const LEDGER_LENGTHS = [0.73, 1.09, 1.57, 2.07, 2.57, 3.07];
+
+// ---------------- COLORI ----------------
+const DEF_COL = { '0.73': '#e05c5c', '1.09': '#e0a04a', '1.57': '#e6d35a', '2.07': '#5cb85c', '2.57': '#4a8fe0', '3.07': '#a06ae0', '2.00': '#5cb8a8', '2.50': '#e06aa8' };
+let COL = store.get('pal_colors', DEF_COL);
+const colOf = (L) => COL[Number(L).toFixed(2)] || '#9a9ea6';
+function renderColors() {
+  $('colors').innerHTML = Object.keys(DEF_COL).map(k => `<label><input type="color" data-l="${k}" value="${COL[k] || DEF_COL[k]}"> ${k.replace('.', ',')} m</label>`).join('');
+  $('colors').querySelectorAll('input').forEach(i => i.addEventListener('input', () => { COL[i.dataset.l] = i.value; store.set('pal_colors', COL); calc(); }));
+}
+$('colReset').addEventListener('click', () => { COL = { ...DEF_COL }; store.set('pal_colors', COL); renderColors(); calc(); });
+
+// ---------------- INPUT ----------------
+const IDS = ['sys', 'W', 'D', 'H', 'q', 'evMod', 'evDir', 'evThk', 'hLx', 'hLy', 'hDir', 'hSp', 'hBeams', 'bL', 'bW', 'bKg', 'hThk', 'fDeck', 'fLeg', 'fCav', 'fLegsMod', 'fCavMod', 'fShared', 'fLegs', 'fThk', 'slX', 'slY', 'rail', 'diag'];
+['hLx', 'hLy'].forEach(id => $(id).innerHTML = [1.57, 2.07, 2.57, 3.07].map(v => `<option value="${v}" ${v === 2.57 && id === 'hLx' || v === 2.07 && id === 'hLy' ? 'selected' : ''}>${LEN(v)}</option>`).join(''));
+const saved = store.get('pal_in', null);
+if (saved) IDS.forEach(id => { if (id in saved) { const el = $(id); if (el.type === 'checkbox') el.checked = saved[id]; else el.value = saved[id]; } });
+IDS.forEach(id => $(id).addEventListener(['sys', 'q', 'evMod', 'evDir', 'hLx', 'hLy', 'hDir', 'rail', 'diag', 'fShared'].includes(id) ? 'change' : 'input', () => {
+  const o = {}; IDS.forEach(k => { const el = $(k); o[k] = el.type === 'checkbox' ? el.checked : el.value; }); store.set('pal_in', o); calc();
+}));
+const V = (id) => $(id).type === 'checkbox' ? $(id).checked : num($(id).value);
+
+// ---------------- GRIGLIA ----------------
+// riempie una lunghezza con campate di L; il resto con il corrente più vicino
+function fillBays(total, L, allowMix) {
+  const n = Math.max(1, Math.floor(total / L + 1e-6));
+  const bays = Array(n).fill(L);
+  const rest = total - n * L;
+  if (allowMix && rest > 0.36) {
+    let best = LEDGER_LENGTHS[0]; for (const l of LEDGER_LENGTHS) if (Math.abs(l - rest) < Math.abs(best - rest)) best = l;
+    const up = LEDGER_LENGTHS.find(l => l >= rest - 0.05); if (up && up - rest <= 0.3) best = up;   // meglio un po' più grande che più piccolo
+    bays.push(best);
+  } else if (!allowMix && rest > L / 2) bays.push(L);
+  return bays;
+}
+const cum = (arr) => arr.reduce((a, v) => (a.push(a[a.length - 1] + v), a), [0]);
+
+// montante + basetta per raggiungere il nodo superiore all'altezza R dal terreno
+function standFor(R) {
+  // R = estensione basetta + 0,24 (collare) + n·0,5
+  for (const jack of [60, 80]) {
+    const t = JACK[jack].travel;
+    for (let n = Math.floor((R - 0.24 - 0.05) / 0.5); n >= 0; n--) {
+      const e = R - 0.24 - n * 0.5;
+      if (e >= 0.05 && e <= t) {
+        const need = n * 0.5;
+        const std = need === 0 ? 0 : Object.keys(STD).map(Number).sort((a, b) => a - b).find(l => l >= need - 1e-6) || 4.0;
+        const extra = need > 4 ? need - 4 : 0;
+        return { jack, ext: e, n, std, extra, ok: true };
+      }
+    }
+  }
+  return { ok: false };
+}
+
+let LAST = null;
+function calc() {
+  const sys = $('sys').value;
+  $('cardEvent').classList.toggle('hide', sys !== 'event'); $('cardH20').classList.toggle('hide', sys !== 'h20'); $('cardFast').classList.toggle('hide', sys !== 'fast');
+  document.querySelectorAll('.layher').forEach(e => e.classList.toggle('hide', sys === 'fast'));
+  const R = sys === 'fast' ? calcFast() : calcLayher(sys);
+  LAST = R;
+  renderKpi(R); renderMsgs(R); renderBom(R); renderJacks(R); renderLoads(R); drawPlan(R);
+}
+
+// ---------------- LAYHER ----------------
+function calcLayher(sys) {
+  const W = V('W'), D = V('D'), H = V('H'), q = V('q');
+  const msgs = [];
+  let bx, by, mod = null, thk;
+  if (sys === 'event') {
+    mod = EVMOD[$('evMod').value];
+    const alongX = $('evDir').value === 'x';
+    bx = fillBays(W, alongX ? mod.bx : mod.by, false); by = fillBays(D, alongX ? mod.by : mod.bx, false);
+    thk = V('evThk');
+    $('evNote').textContent = `Carico ammesso del modulo: ${fmtNum(mod.load, 1)} kN/m² (catalogo Layher Event).`;
+    if (q > mod.load) msgs.push(['err', `Il carico scelto (${fmtNum(q, 1)} kN/m²) supera quello del modulo ${$('evMod').value} (${fmtNum(mod.load, 1)} kN/m²). Usa EV 104, EV 100 o EV 86+.`]);
+  } else {
+    bx = fillBays(W, V('hLx'), true); by = fillBays(D, V('hLy'), true);
+    thk = V('hThk');
+  }
+  const xs = cum(bx), ys = cum(by), Wr = xs[xs.length - 1], Dr = ys[ys.length - 1];
+  if (Math.abs(Wr - W) > 0.05 || Math.abs(Dr - D) > 0.05) msgs.push(['warn', `Dimensioni reali della griglia: ${LEN(Wr)} × ${LEN(Dr)} m (richieste ${LEN(W)} × ${LEN(D)} m).`]);
+  const nx = bx.length, ny = by.length;
+  // punti, terreno e montanti
+  const slX = V('slX') / 100, slY = V('slY') / 100, pts = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const g = (Wr ? xs[i] / Wr : 0) * slX + (Dr ? (Dr - ys[j]) / Dr : 0) * slY;   // y=0 è il fondo (in alto in pianta)
+    const Rn = H - thk - g;
+    const s = standFor(Rn);
+    pts.push({ i, j, x: xs[i], y: ys[j], g, Rn, ...s });
+    if (!s.ok) msgs.push(['err', `Punto ${i + 1}-${j + 1}: altezza non raggiungibile con basetta 60 o 80.`]);
+  }
+  // livelli di correnti: a terra, sotto il piano, intermedi ogni ≤ 2 m
+  const topN = Math.max(...pts.map(p => p.n || 0));
+  const span = topN * 0.5;
+  const levels = span <= 0.01 ? 1 : 2 + Math.max(0, Math.ceil(span / 2.0) - 1);
+  // correnti
+  const B = new Map();
+  const add = (key, name, size, qty, kg, code, color) => {
+    if (!qty) return;
+    const k = key + '|' + size; const o = B.get(k) || { name, size, qty: 0, kg, code, color, grp: key.split(':')[0] };
+    o.qty += qty; B.set(k, o);
+  };
+  const xRows = ny + 1, yRows = nx + 1;
+  const ledX = {}, ledY = {};
+  bx.forEach(L => ledX[L] = (ledX[L] || 0) + xRows); by.forEach(L => ledY[L] = (ledY[L] || 0) + yRows);
+  const topLevels = 1, otherLevels = levels - 1;
+  // livello superiore
+  if (sys === 'event') {
+    const alongX = $('evDir').value === 'x';
+    const trDir = alongX ? ledX : ledY, othDir = alongX ? ledY : ledX;
+    // traversi Event sulle file di montanti nella direzione del traverso, più le file intermedie tra le pedane (sono i loro appoggi)
+    for (const [L, c] of Object.entries(trDir)) add('2top:tr', 'Traverso Event (alluminio)', LEN(L), c, mod.trKg, mod.trCode, colOf(L));
+    for (const [L, c] of Object.entries(othDir)) add('2top:o', 'Corrente O LW (livello piano)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
+    const bays = nx * ny;
+    add('3deck:ev', 'Pedana Event T16', `${LEN(mod.deck[0])} × ${LEN(mod.deck[1])}`, bays * mod.per, mod.deckKg, mod.deckCode);
+    if (mod.support) add('3deck:sup', 'Supporto traverso EV 86+', '2,57', bays, 10, '5400.100');
+  } else {
+    const dirY = $('hDir').value === 'y';    // travi lungo y → appoggiate sui correnti lungo x
+    const carry = dirY ? ledX : ledY, oth = dirY ? ledY : ledX;
+    for (const [L, c] of Object.entries(carry)) add('2top:u', 'Corrente U rinforzato LW (appoggio travi)', LEN(L), c, (UREINF[L] || [15, '—'])[0], (UREINF[L] || [0, '—'])[1], colOf(L));
+    for (const [L, c] of Object.entries(oth)) add('2top:o', 'Corrente O LW (livello piano)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
+  }
+  // livelli inferiori
+  for (let l = 0; l < otherLevels; l++) {
+    for (const [L, c] of Object.entries(ledX)) add('1low:o', 'Corrente O LW (livelli inferiori)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
+    for (const [L, c] of Object.entries(ledY)) add('1low:o', 'Corrente O LW (livelli inferiori)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
+  }
+  // montanti, collari, basette
+  pts.forEach(p => {
+    if (!p.ok) return;
+    add('0base:j', `Basetta ${p.jack}`, `corsa ${p.jack === 60 ? 41 : 55} cm`, 1, JACK[p.jack].kg, JACK[p.jack].code);
+    add('0base:c', 'Collare di base', '0,24', 1, COLLAR.kg, COLLAR.code);
+    if (p.std) add('0base:s', 'Montante LW con spinotto', LEN(p.std), 1, STD[p.std][0], STD[p.std][1]);
+    if (p.extra > 0) add('0base:s', 'Montante LW con spinotto', LEN(4.0), Math.ceil(p.extra / 4), STD[4.0][0], STD[4.0][1]);
+  });
+  // diagonali sul perimetro: per campata e per piano tra due livelli
+  const every = num($('diag').value, 2);
+  if (every > 0 && levels > 1) {
+    const storeys = levels - 1;
+    const sides = [...bx.map(L => L), ...bx.map(L => L), ...by.map(L => L), ...by.map(L => L)];
+    let k = 0;
+    const per = {};
+    for (const L of sides) { if (k % every === 0) per[L] = (per[L] || 0) + storeys; k++; }
+    for (const [L, c] of Object.entries(per)) add('4diag:d', 'Diagonale LW (h 2,00)', LEN(L), c, (DIAG[L] || [9, '—'])[0], (DIAG[L] || [0, '—'])[1], colOf(L));
+  }
+  // parapetti
+  const rail = $('rail').value;
+  const railSides = { none: [], back: ['back'], 3: ['back', 'left', 'right'], all: ['back', 'left', 'right', 'front'] }[rail];
+  const sideBays = { back: bx, front: bx, left: by, right: by };
+  let railPts = new Set();
+  railSides.forEach(s => {
+    sideBays[s].forEach(L => {
+      add('5rail:o', 'Corrente parapetto (0,5 e 1,0 m)', LEN(L), 2, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
+      add('5rail:t', 'Fermapiede T18', LEN(L), 1, (TOE[L] || [4.4, '—'])[0], (TOE[L] || [0, '—'])[1], colOf(L));
+    });
+    pts.forEach(p => { if ((s === 'back' && p.j === 0) || (s === 'front' && p.j === ny) || (s === 'left' && p.i === 0) || (s === 'right' && p.i === nx)) railPts.add(p.i + ',' + p.j); });
+  });
+  if (railPts.size) add('5rail:s', 'Montante parapetto (sopra il piano)', '1,00', railPts.size, STD[1.0][0], STD[1.0][1]);
+  // travi e tavole
+  let beam = null;
+  if (sys === 'h20') {
+    const dirY = $('hDir').value === 'y', spans = dirY ? by : bx, across = dirY ? Wr : Dr;
+    const sp = Math.max(0.2, V('hSp'));
+    const perLine = Math.ceil(across / sp) + 1;
+    const avail = String($('hBeams').value).split(/[,; ]+/).map(num).filter(v => v > 0).sort((a, b) => a - b);
+    const spanCount = {};
+    spans.forEach(L => spanCount[L] = (spanCount[L] || 0) + 1);
+    let maxSpan = 0;
+    for (const [L, c] of Object.entries(spanCount)) {
+      const need = +L + 0.2, bl = avail.find(a => a >= need - 1e-6);
+      if (!bl) { msgs.push(['err', `Nessuna trave abbastanza lunga per la campata da ${LEN(L)} m (servono almeno ${LEN(need)} m con 10 cm di appoggio per lato).`]); continue; }
+      add('3deck:h', 'Trave H20 (gialla)', LEN(bl), c * perLine, r2(bl * H20.kgm), 'Doka H20');
+      maxSpan = Math.max(maxSpan, +L);
+    }
+    const bL = V('bL'), bW = V('bW');
+    const nb = Math.ceil(Wr / bL - 1e-6) * Math.ceil(Dr / bW - 1e-6);
+    add('3deck:b', 'Tavola / pannello', `${LEN(bL)} × ${LEN(bW)}`, nb, r2(bL * bW * V('bKg')), '—');
+    // verifica indicativa della trave più caricata
+    const g = (V('bKg') * 9.81 / 1000) + H20.kgm * 9.81 / 1000 / sp;   // kN/m² tavole + travi
+    const qline = (q + g) * sp, L = maxSpan;
+    if (L > 0) {
+      const M = qline * L * L / 8, Q = qline * L / 2, f = 5 * qline * L ** 4 / (384 * H20.EI) * 1000;
+      beam = { L, sp, qline, M, Q, f, lim: L * 1000 / 300 };
+      if (M > H20.M) msgs.push(['err', `Trave H20 su ${LEN(L)} m con interasse ${fm(sp)} m: momento ${fm(M)} kNm, oltre i ${H20.M} kNm ammessi. Riduci interasse o campata.`]);
+      if (beam.f > beam.lim) msgs.push(['warn', `Freccia della trave ${fm(beam.f, 1)} mm, oltre L/300 (${fm(beam.lim, 1)} mm): il piano sarà elastico.`]);
+    }
+  }
+  // pesi e carichi
+  const items = [...B.values()].sort((a, b) => a.grp.localeCompare(b.grp) || a.name.localeCompare(b.name) || num(a.size) - num(b.size));
+  const totKg = items.reduce((s, o) => s + o.qty * o.kg, 0);
+  const area = Wr * Dr, gSelf = totKg * 9.81 / 1000 / area;
+  pts.forEach(p => {
+    const ax = ((p.i > 0 ? bx[p.i - 1] : 0) + (p.i < nx ? bx[p.i] : 0)) / 2, ay = ((p.j > 0 ? by[p.j - 1] : 0) + (p.j < ny ? by[p.j] : 0)) / 2;
+    p.area = ax * ay; p.load = p.area * (q + gSelf);
+  });
+  return { sys, W: Wr, D: Dr, H, q, bx, by, xs, ys, nx, ny, pts, levels, items, totKg, area, gSelf, msgs, beam, mod, thk };
+}
+
+// ---------------- FAST STAGE ----------------
+function calcFast() {
+  const W = V('W'), D = V('D'), H = V('H'), q = V('q'), msgs = [];
+  const mx = Math.max(1, Math.round(W / 2)), my = Math.max(1, Math.round(D / 2));
+  const Wr = mx * 2, Dr = my * 2;
+  if (Wr !== W || Dr !== D) msgs.push(['warn', `Il Fast Stage va a moduli di 2 m: palco reale ${Wr} × ${Dr} m.`]);
+  const shared = $('fShared').checked, lpm = Math.max(1, Math.round(V('fLegsMod'))), cpm = Math.max(0, Math.round(V('fCavMod')));
+  const mods = mx * my;
+  let legs, cav;
+  if (shared) {
+    const per = Math.max(2, Math.round(Math.sqrt(lpm)));   // 4 → griglia 2×2 per modulo, 9 → 3×3
+    const sub = per - 1;
+    legs = (mx * sub + 1) * (my * sub + 1);
+    cav = Math.round(cpm / 4 * ((mx * sub) * (my * sub + 1) + (my * sub) * (mx * sub + 1)) / (sub * sub));
+  } else { legs = mods * lpm; cav = mods * cpm; }
+  const avail = String($('fLegs').value).split(/[,; ]+/).map(num).filter(v => v > 0).sort((a, b) => a - b);
+  const need = H - V('fThk');
+  let leg = avail.reduce((b, v) => Math.abs(v - need) < Math.abs(b - need) ? v : b, avail[0] || need);
+  const diff = (leg - need) * 100;
+  if (Math.abs(diff) > 1) msgs.push(['warn', `Con le gambe da ${LEN(leg)} m il piano viene a ${LEN(leg + V('fThk'))} m (${diff > 0 ? '+' : ''}${fm(diff, 0)} cm rispetto ai ${LEN(H)} m richiesti).`]);
+  // punti per il dislivello (griglia delle gambe condivise o angoli dei moduli)
+  const slX = V('slX') / 100, slY = V('slY') / 100, pts = [];
+  const step = 1;
+  for (let j = 0; j <= Dr; j += step) for (let i = 0; i <= Wr; i += step) {
+    if (lpm === 4 && (i % 2 || j % 2)) continue;
+    const g = (i / Wr) * slX + ((Dr - j) / Dr) * slY;
+    const want = H - V('fThk') - g;
+    const best = avail.reduce((b, v) => Math.abs(v - want) < Math.abs(b - want) ? v : b, avail[0] || want);
+    pts.push({ x: i, y: j, g, want, leg: best, shim: (want - best) * 100 });
+  }
+  const maxShim = Math.max(...pts.map(p => Math.abs(p.shim)));
+  if (maxShim > 3 && (V('slX') || V('slY'))) msgs.push(['warn', `Con il dislivello alcune gambe restano fuori misura fino a ${fm(maxShim, 0)} cm: servono spessori o gambe diverse (vedi Altezze).`]);
+  const items = [
+    { grp: '3deck', name: 'Pedana Fast Stage', size: '1 × 1', qty: Wr * Dr, kg: V('fDeck'), code: '—' },
+    { grp: '1low', name: 'Gamba', size: LEN(leg), qty: legs, kg: V('fLeg'), code: '—' },
+    { grp: '1low', name: 'Cavalla', size: '—', qty: cav, kg: V('fCav'), code: '—' },
+  ];
+  const rail = $('rail').value;
+  const per = { none: 0, back: Wr, 3: Wr + 2 * Dr, all: 2 * (Wr + Dr) }[rail];
+  if (per) items.push({ grp: '5rail', name: 'Parapetto (al metro lineare)', size: 'm', qty: per, kg: 0, code: '—' });
+  const totKg = items.reduce((s, o) => s + o.qty * o.kg, 0), area = Wr * Dr, gSelf = totKg * 9.81 / 1000 / area;
+  const legLoad = (q + gSelf) * area / legs;
+  return { sys: 'fast', W: Wr, D: Dr, H, q, mx, my, items, totKg, area, gSelf, msgs, legs, cav, leg, pts, legLoad, shared };
+}
+
+// ---------------- OUTPUT ----------------
+function renderKpi(R) {
+  const npts = R.sys === 'fast' ? R.legs : R.pts.length;
+  const maxLoad = R.sys === 'fast' ? R.legLoad : Math.max(...R.pts.map(p => p.load));
+  $('kpi').innerHTML = `<div><b>${LEN(R.W)} × ${LEN(R.D)} m</b><span>palco reale · ${fm(R.area, 1)} m²</span></div>
+    <div><b>${R.sys === 'fast' ? `${R.mx} × ${R.my}` : `${R.nx} × ${R.ny}`}</b><span>${R.sys === 'fast' ? 'moduli 2×2' : 'campate'}</span></div>
+    <div><b>${npts}</b><span>${R.sys === 'fast' ? 'gambe' : 'appoggi (basette)'}</span></div>
+    <div><b>${Math.round(R.totKg).toLocaleString('it')} kg</b><span>peso del materiale</span></div>
+    <div><b>${fm(maxLoad, 1)} kN</b><span>carico massimo per appoggio (${Math.round(maxLoad * 102)} kg circa)</span></div>`;
+}
+function renderMsgs(R) {
+  const m = [...new Map(R.msgs.map(x => [x[1], x])).values()];
+  $('msgs').innerHTML = m.map(([c, t]) => `<div class="${c}">${c === 'ok' ? '✓' : '⚠'} ${esc(t)}</div>`).join('');
+}
+const GRP = { '0base': 'Appoggi e montanti', '1low': R => R.sys === 'fast' ? 'Struttura' : 'Correnti dei livelli inferiori', '2top': 'Livello del piano', '3deck': 'Piano di calpestio', '4diag': 'Controventi', '5rail': 'Parapetti' };
+function renderBom(R) {
+  let last = '', html = '';
+  R.items.forEach(o => {
+    if (o.grp !== last) { last = o.grp; const g = GRP[o.grp]; html += `<tr class="grp"><td colspan="6">${typeof g === 'function' ? g(R) : g}</td></tr>`; }
+    html += `<tr><td>${o.color ? `<span class="sw" style="background:${o.color}"></span>` : ''}${esc(o.name)}</td><td>${esc(o.size)}</td><td class="n">${o.qty}</td><td class="n">${o.kg ? fm(o.kg) : '—'}</td><td class="n">${o.kg ? fm(o.qty * o.kg, 0) : '—'}</td><td class="mono">${esc(o.code)}</td></tr>`;
+  });
+  html += `<tr class="grp"><td colspan="4">Totale</td><td class="n">${Math.round(R.totKg).toLocaleString('it')}</td><td></td></tr>`;
+  $('bomRows').innerHTML = html;
+}
+function renderJacks(R) {
+  if (R.sys === 'fast') {
+    $('jackIntro').textContent = `Gamba scelta: ${LEN(R.leg)} m. "Fuori misura" è quanto manca (+) o avanza (−) in ogni punto per avere il piano in bolla: compensa con spessori o con un'altra gamba.`;
+    $('jackHead').innerHTML = '<tr><th>Punto (x, y m)</th><th style="text-align:right">Terreno (cm)</th><th style="text-align:right">Gamba ideale (m)</th><th>Gamba</th><th style="text-align:right">Fuori misura (cm)</th></tr>';
+    $('jackRows').innerHTML = R.pts.map(p => `<tr><td>${p.x}, ${p.y}</td><td class="n">${fm(p.g * 100, 0)}</td><td class="n">${fm(p.want)}</td><td>${LEN(p.leg)}</td><td class="n ${Math.abs(p.shim) > 2 ? 'warn' : ''}">${p.shim > 0 ? '+' : ''}${fm(p.shim, 0)}</td></tr>`).join('');
+    return;
+  }
+  const ext = R.pts.filter(p => p.ok).map(p => p.ext);
+  $('jackIntro').textContent = `Nodo superiore a ${LEN(R.H - R.thk)} m da terra (piano ${LEN(R.H)} m meno ${LEN(R.thk)} m di spessore). Estensione delle basette da ${fm(Math.min(...ext) * 100, 0)} a ${fm(Math.max(...ext) * 100, 0)} cm. ${R.levels} livelli di correnti. Punti numerati da sinistra a destra e dal fondo verso il pubblico.`;
+  $('jackHead').innerHTML = '<tr><th>Punto</th><th style="text-align:right">x, y (m)</th><th style="text-align:right">Terreno (cm)</th><th>Montante</th><th>Basetta</th><th style="text-align:right">Estensione (cm)</th></tr>';
+  $('jackRows').innerHTML = R.pts.map(p => `<tr><td>${p.i + 1}-${p.j + 1}</td><td class="n">${LEN(p.x)}, ${LEN(p.y)}</td><td class="n">${fm(p.g * 100, 0)}</td><td>${p.ok ? (p.std ? `<span class="sw" style="background:${colOf(p.std)}"></span>${LEN(p.std)} m` : 'solo collare') : '—'}</td><td>${p.ok ? p.jack : '—'}</td><td class="n ${!p.ok ? 'err' : p.ext > 0.35 ? 'warn' : ''}">${p.ok ? fm(p.ext * 100, 0) : 'fuori portata'}</td></tr>`).join('');
+}
+function renderLoads(R) {
+  const rows = [];
+  const kN = (x) => `${fm(x, 2)} kN (${Math.round(x * 102)} kg)`;
+  rows.push(['Carico di progetto', `${fm(R.q, 1)} kN/m²`, 'scelto in alto']);
+  rows.push(['Peso proprio del palco', `${fm(R.gSelf, 2)} kN/m²`, `${Math.round(R.totKg)} kg su ${fm(R.area, 1)} m²`]);
+  rows.push(['Carico totale sul terreno', kN((R.q + R.gSelf) * R.area), 'palco pieno']);
+  if (R.sys === 'fast') {
+    rows.push(['Carico medio per gamba', kN(R.legLoad), `${R.legs} gambe${R.shared ? ' condivise' : ''}`]);
+  } else {
+    const inner = R.pts.filter(p => p.i > 0 && p.i < R.nx && p.j > 0 && p.j < R.ny), edge = R.pts.filter(p => (p.i === 0 || p.i === R.nx) !== (p.j === 0 || p.j === R.ny)), corner = R.pts.filter(p => (p.i === 0 || p.i === R.nx) && (p.j === 0 || p.j === R.ny));
+    const mx = (a) => a.length ? Math.max(...a.map(p => p.load)) : 0;
+    if (inner.length) rows.push(['Appoggio interno (massimo)', kN(mx(inner)), `area di influenza fino a ${fm(Math.max(...inner.map(p => p.area)), 2)} m²`]);
+    if (edge.length) rows.push(['Appoggio di bordo (massimo)', kN(mx(edge)), '']);
+    rows.push(['Appoggio d\'angolo', kN(mx(corner)), '']);
+    rows.push(['Pressione sotto una basetta 15×15 cm', `${fm(mx(R.pts) / 0.0225 / 1000, 2)} N/mm²`, 'senza tavola di ripartizione: su terreno morbido servono tavole o piastre']);
+    if (R.mod) rows.push(['Carico ammesso pedana Event', `${fm(R.mod.load, 1)} kN/m²`, R.q > R.mod.load ? '<span class="err">superato</span>' : '<span class="ok">ok</span>']);
+    if (R.beam) {
+      const b = R.beam;
+      rows.push(['Trave H20: carico lineare', `${fm(b.qline, 2)} kN/m`, `interasse ${fm(b.sp)} m, campata ${LEN(b.L)} m`]);
+      rows.push(['Trave H20: momento', `${fm(b.M, 2)} kNm`, `${Math.round(b.M / H20.M * 100)}% di ${H20.M} kNm ${b.M > H20.M ? '<span class="err">oltre</span>' : '<span class="ok">ok</span>'}`]);
+      rows.push(['Trave H20: taglio', `${fm(b.Q, 2)} kN`, `${Math.round(b.Q / H20.Q * 100)}% di ${H20.Q} kN ${b.Q > H20.Q ? '<span class="err">oltre</span>' : '<span class="ok">ok</span>'}`]);
+      rows.push(['Trave H20: freccia', `${fm(b.f, 1)} mm`, `limite L/300 = ${fm(b.lim, 1)} mm ${b.f > b.lim ? '<span class="warn">oltre</span>' : '<span class="ok">ok</span>'}`]);
+    }
+  }
+  $('loadRows').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="note">${r[2]}</td></tr>`).join('');
+}
+
+// ---------------- PIANTA ----------------
+function drawPlan(R) {
+  const c = $('plan'), dpr = devicePixelRatio || 1, cssW = c.clientWidth || 700, pad = 44;
+  const s = (cssW - pad * 2) / R.W, cssH = Math.min(R.D * s + pad * 2 + 20, 1400), sc = Math.min(s, (cssH - pad * 2 - 20) / R.D) * dpr;
+  c.style.height = cssH + 'px'; c.width = cssW * dpr; c.height = cssH * dpr;
+  const g = c.getContext('2d'), ox = pad * dpr, oy = pad * dpr, X = (x) => ox + x * sc, Y = (y) => oy + y * sc;
+  g.clearRect(0, 0, c.width, c.height);
+  g.font = `${11 * dpr}px system-ui`; g.fillStyle = '#9a9ea6';
+  g.fillText('FONDO', X(R.W / 2) - 18 * dpr, oy - 26 * dpr); g.fillText('PUBBLICO', X(R.W / 2) - 26 * dpr, Y(R.D) + 34 * dpr);
+  const showDeck = $('showDeck').checked;
+  if (R.sys === 'fast') {
+    for (let j = 0; j < R.D; j++) for (let i = 0; i < R.W; i++) { g.fillStyle = (i + j) % 2 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.16)'; g.fillRect(X(i) + 1, Y(j) + 1, sc - 2, sc - 2); }
+    g.strokeStyle = '#3fb6a8'; g.lineWidth = 2 * dpr;
+    for (let j = 0; j < R.my; j++) for (let i = 0; i < R.mx; i++) g.strokeRect(X(i * 2), Y(j * 2), 2 * sc, 2 * sc);
+    g.fillStyle = '#e8e9eb'; R.pts.forEach(p => { g.beginPath(); g.arc(X(p.x), Y(p.y), 3.5 * dpr, 0, 7); g.fill(); });
+  } else {
+    // piano
+    if (showDeck) {
+      if (R.sys === 'event') {
+        const alongX = $('evDir').value === 'x', d = R.mod.deck;
+        g.fillStyle = 'rgba(255,255,255,.07)'; g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1 * dpr;
+        for (let j = 0; j < R.ny; j++) for (let i = 0; i < R.nx; i++) {
+          for (let k = 0; k < R.mod.per; k++) {
+            const w = alongX ? d[0] : R.bx[i], h = alongX ? R.by[j] : d[0];
+            const x = alongX ? R.xs[i] + k * d[0] : R.xs[i], y = alongX ? R.ys[j] : R.ys[j] + k * d[0];
+            g.fillRect(X(x) + 2, Y(y) + 2, w * sc - 4, h * sc - 4); g.strokeRect(X(x) + 2, Y(y) + 2, w * sc - 4, h * sc - 4);
+          }
+        }
+      } else {
+        const dirY = $('hDir').value === 'y', sp = Math.max(0.2, V('hSp'));
+        g.strokeStyle = 'rgba(230,200,60,.75)'; g.lineWidth = 3 * dpr;
+        const across = dirY ? R.W : R.D;
+        for (let t = 0; t <= across + 1e-6; t += across / Math.ceil(across / sp)) {
+          g.beginPath();
+          if (dirY) { g.moveTo(X(t), Y(0)); g.lineTo(X(t), Y(R.D)); } else { g.moveTo(X(0), Y(t)); g.lineTo(X(R.W), Y(t)); }
+          g.stroke();
+        }
+      }
+    }
+    // correnti colorati
+    g.lineWidth = 4 * dpr;
+    R.ys.forEach(y => R.bx.forEach((L, i) => { g.strokeStyle = colOf(L); g.beginPath(); g.moveTo(X(R.xs[i]) + 5 * dpr, Y(y)); g.lineTo(X(R.xs[i + 1]) - 5 * dpr, Y(y)); g.stroke(); }));
+    R.xs.forEach(x => R.by.forEach((L, j) => { g.strokeStyle = colOf(L); g.beginPath(); g.moveTo(X(x), Y(R.ys[j]) + 5 * dpr); g.lineTo(X(x), Y(R.ys[j + 1]) - 5 * dpr); g.stroke(); }));
+    // montanti
+    R.pts.forEach(p => { g.fillStyle = p.ok ? '#e8e9eb' : '#e06a5f'; g.beginPath(); g.arc(X(p.x), Y(p.y), 4.5 * dpr, 0, 7); g.fill(); });
+    // quote
+    g.fillStyle = '#cfd3da'; g.font = `${11 * dpr}px ui-monospace, monospace`; g.textAlign = 'center';
+    R.bx.forEach((L, i) => g.fillText(LEN(L), X((R.xs[i] + R.xs[i + 1]) / 2), oy - 8 * dpr));
+    g.textAlign = 'right'; R.by.forEach((L, j) => g.fillText(LEN(L), ox - 8 * dpr, Y((R.ys[j] + R.ys[j + 1]) / 2) + 4 * dpr)); g.textAlign = 'left';
+  }
+  g.strokeStyle = '#e8e9eb'; g.lineWidth = 1.5 * dpr; g.strokeRect(X(0), Y(0), R.W * sc, R.D * sc);
+  g.fillStyle = '#9a9ea6'; g.font = `${12 * dpr}px system-ui`;
+  g.fillText(`${LEN(R.W)} × ${LEN(R.D)} m · piano a ${LEN(R.H)} m`, ox, Y(R.D) + 18 * dpr);
+  try { $('planImg').src = c.toDataURL('image/png'); } catch (e) {}
+}
+$('showDeck').addEventListener('change', () => drawPlan(LAST));
+addEventListener('resize', () => LAST && drawPlan(LAST));
+
+// ---------------- SCHEDE, STAMPA, CSV ----------------
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+  ['plan', 'bom', 'jack', 'load', 'set'].forEach(t => $('p_' + t).classList.toggle('hide', t !== b.dataset.t));
+  if (b.dataset.t === 'plan') drawPlan(LAST);
+});
+$('prPlan').addEventListener('click', () => print());
+$('prBom').addEventListener('click', () => print());
+$('bomCsv').addEventListener('click', () => {
+  const R = LAST, rows = [['Componente', 'Misura', 'Quantita', 'Peso cad. kg', 'Peso tot. kg', 'Codice'], ...R.items.map(o => [o.name, o.size, o.qty, o.kg ? fm(o.kg) : '', o.kg ? fm(o.qty * o.kg, 0) : '', o.code]), [], ['Totale', '', '', '', Math.round(R.totKg), '']];
+  downloadBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), `Distinta_palco_${LEN(R.W)}x${LEN(R.D)}.csv`);
+});
+
+renderColors(); calc();
+</script>
+</body>
+</html>
