@@ -4,6 +4,8 @@ Strumenti gratuiti per chi lavora con audio, luci, video e strutture negli event
 
 Ogni strumento è **un solo file HTML** che contiene tutto: lo scarichi, lo apri con doppio clic nel browser e funziona **anche senza internet**. Non c'è niente da installare e i dati restano sul tuo computer o sul telefono.
 
+**Apri gli strumenti online:** https://corridoiolungo.github.io/strumenti-tecnici-eventi/
+
 ## Audio
 
 | Strumento | Cosa fa |
@@ -41,8 +43,8 @@ Ogni strumento è **un solo file HTML** che contiene tutto: lo scarichi, lo apri
 
 ## Come si usano
 
-1. Apri il file dello strumento qui su GitHub e premi **Download raw file** (l'icona con la freccia in alto a destra).
-2. Apri il file scaricato con il browser.
+- **Online:** apri https://corridoiolungo.github.io/strumenti-tecnici-eventi/ e clicca lo strumento.
+- **Offline:** apri il file dello strumento qui su GitHub, premi **Download raw file** (l'icona con la freccia in alto a destra) e apri il file scaricato con il browser.
 
 Requisiti:
 
