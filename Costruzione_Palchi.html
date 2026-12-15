@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Costruzione palchi: Layher e Fast Stage</title>
+<title>Costruzione palchi: editor a moduli</title>
 <style>
   :root {
     --bg: #111214; --panel: #1b1d21; --panel2: #23262b; --line: #2c2f35; --text: #e8e9eb; --muted: #9a9ea6;
@@ -64,168 +64,132 @@
   }
   .print-only { display: none; }
 
-  canvas.plan { width: 100%; background: #0c0d0f; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  main { max-width: 1400px; }
+  .editor { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+  @media (max-width: 960px) { .editor { grid-template-columns: 1fr; } }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+  canvas#cv { width: 100%; height: 620px; background: #0c0d0f; border: 1px solid var(--line); border-radius: 12px; display: block; touch-action: none; cursor: default; }
+  @media (max-width: 600px) { canvas#cv { height: 460px; } }
+  .panel { position: sticky; top: 10px; }
+  .panel .card { gap: 8px; }
+  .panel label { font-size: 12px; }
+  .panel input, .panel select { padding: 5px 8px; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+  .checks label { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
   .kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
   .kpi div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
   .kpi b { display: block; font: 600 20px/1.3 ui-monospace, Consolas, monospace; }
   .kpi span { font-size: 12px; color: var(--muted); }
   td.n { text-align: right; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
   .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-right: 6px; border: 1px solid rgba(255,255,255,.3); }
-  .msgs div { margin: 4px 0; font-size: 13px; }
-  .safety { border: 1px solid var(--warn); background: rgba(224,160,74,.08); border-radius: 12px; padding: 10px 14px; font-size: 13px; margin: 10px 0; }
-  .sys-only { }
+  .msgs div { margin: 3px 0; font-size: 13px; }
+  .safety { border: 1px solid var(--warn); background: rgba(224,160,74,.08); border-radius: 12px; padding: 8px 12px; font-size: 13px; margin: 8px 0; }
   tr.grp td { background: var(--panel2); font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
   .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .colors label { flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
-  @media print { canvas.plan { display: none; } img.planimg { display: block !important; width: 100%; border: 1px solid #999; } .safety { border-color: #999; } }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .hint kbd { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 16px; width: min(440px, 94vw); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .multi { color: var(--warn); font-size: 12px; }
   img.planimg { display: none; }
+  @media print { canvas#cv { display: none; } img.planimg { display: block !important; width: 100%; } .panel, .toolbar, .tabs { display: none !important; } .editor { display: block; } }
+.lenwrap{display:flex;align-items:center;gap:6px}.lenwrap select{flex:1}.lsw{width:16px;height:16px;border-radius:4px;border:1px solid #888;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
 </style>
 </head>
 <body>
 <main>
-  <h1>Costruzione palchi</h1>
-  <p class="sub">Layher Allround con pedane Event, Layher con travi H20 e tavole, Fast Stage 1×1. Calcola la griglia, la distinta dei pezzi con i pesi, la pianta, le basette per l'altezza e i dislivelli, e i carichi indicativi sugli appoggi.</p>
+  <h1 class="noprint">Costruzione palchi</h1>
+  <p class="sub noprint">Crea i tuoi moduli con le misure che vuoi, mettili sulla pianta e trascinali. Tirando l'angolo un modulo si ripete. I moduli che si toccano sono collegati, quelli separati mostrano la distanza, che puoi cambiare. Distinta, basette e carichi si calcolano dai moduli.</p>
+  <div class="safety noprint">⚠ Serve a preparare materiale e preventivi, non è un calcolo strutturale. Per palchi aperti al pubblico servono il progetto e la verifica di un tecnico abilitato, secondo le norme e le istruzioni del produttore.</div>
 
-  <div class="safety">⚠ Strumento di preventivazione e preparazione del materiale. Non è un calcolo strutturale: per palchi aperti al pubblico serve il progetto e la verifica di un tecnico abilitato secondo le norme in vigore e le istruzioni di montaggio del produttore.</div>
-
-  <div class="cols">
-    <div class="card">
-      <h2>Sistema</h2>
-      <label>Tipo di palco
-        <select id="sys">
-          <option value="event">Layher Allround + pedane Event</option>
-          <option value="h20">Layher Allround + travi H20 e tavole</option>
-          <option value="fast">Fast Stage 1×1 (moduli 2×2)</option>
-        </select></label>
-      <div class="row">
-        <label>Larghezza (m) <input type="number" id="W" value="12" min="1" step="0.01"></label>
-        <label>Profondità (m) <input type="number" id="D" value="8" min="1" step="0.01"></label>
+  <div class="editor">
+    <div>
+      <div class="toolbar noprint">
+        <button id="bNew">+ Crea modulo</button>
+        <span class="sep"></span>
+        <button class="ghost small" id="bDup" title="Duplica (Ctrl+D)">Duplica</button>
+        <button class="ghost small" id="bRot" title="Ruota di 90° i moduli selezionati">Ruota selezione</button>
+        <button class="ghost small" id="bRotAll" title="Ruota di 90° tutto il palco">Ruota palco</button>
+        <button class="ghost small" id="bDel" title="Elimina (Canc)">Elimina</button>
+        <span class="sep"></span>
+        <button class="ghost small" id="bUndo" title="Annulla (Ctrl+Z)">↶</button>
+        <button class="ghost small" id="bRedo" title="Ripeti (Ctrl+Y)">↷</button>
+        <span class="sep"></span>
+        <button class="ghost small" id="bZin">+</button>
+        <button class="ghost small" id="bZout">−</button>
+        <button class="ghost small" id="bFit">Adatta</button>
+        <label class="check" style="font-size:13px"><input type="checkbox" id="pan"> Sposta vista</label>
+        <span class="sep"></span>
+        <button class="ghost small" id="bSave">Salva</button>
+        <button class="ghost small" id="bOpen">Apri</button>
+        <button class="ghost small" id="bPrint">Stampa</button>
+        <button class="ghost small" id="bClear">Nuovo</button>
       </div>
-      <label>Altezza del piano di calpestio (m) <input type="number" id="H" value="1.2" min="0.2" max="10" step="0.01"></label>
-      <label>Carico di progetto (kN/m²)
-        <select id="q"><option value="5">5,0 kN/m² (500 kg/m²)</option><option value="7.5" selected>7,5 kN/m² (750 kg/m²)</option><option value="3">3,0 kN/m² (pedana, uso leggero)</option></select></label>
+      <canvas id="cv"></canvas>
+      <img class="planimg" id="planImg" alt="Pianta">
+      <p class="hint noprint">
+        <b>Clic</b> seleziona · <b>Shift/Ctrl + clic</b> aggiunge alla selezione · <b>trascina sul vuoto</b> per selezionare più moduli · <b>trascina il quadratino d'angolo</b> per ripetere il modulo · <b>clic sulla quota</b> tra due moduli per cambiare la distanza · rotella per lo zoom ·
+        <kbd>Canc</kbd> elimina · <kbd>Ctrl+D</kbd> duplica · <kbd>frecce</kbd> spostano di 1 cm (<kbd>Shift</kbd> 10 cm) · <kbd>Ctrl+Z</kbd> annulla
+      </p>
+      <div class="kpi" id="kpi"></div>
+      <div class="msgs" id="msgs"></div>
     </div>
 
-    <div class="card" id="cardEvent">
-      <h2>Layher Event</h2>
-      <label>Modulo
-        <select id="evMod">
-          <option value="EV104" selected>EV 104 · campata 2,07 × 2,07 · pedane 1,04 × 2,07</option>
-          <option value="EV100">EV 100 · campata 2,00 × 2,00 · pedane 1,00 × 2,00</option>
-          <option value="EV86">EV 86 · campata 2,57 × 2,07 · pedane 0,86 × 2,07</option>
-          <option value="EV86P">EV 86+ · come EV 86 con rinforzo trasversale</option>
-          <option value="EV86Q">EV 86Q · campata 2,57 × 2,57 · pedane 0,86 × 2,57</option>
-        </select></label>
-      <label>Traversi Event orientati lungo
-        <select id="evDir"><option value="x">la larghezza del palco</option><option value="y">la profondità del palco</option></select></label>
-      <label>Spessore dal piano al nodo superiore (m) <input type="number" id="evThk" value="0.20" step="0.01" min="0"></label>
-      <span class="note" id="evNote"></span>
-    </div>
-
-    <div class="card hide" id="cardH20">
-      <h2>Layher + travi H20</h2>
-      <div class="row">
-        <label>Campata lungo la larghezza (m) <select id="hLx"></select></label>
-        <label>Campata lungo la profondità (m) <select id="hLy"></select></label>
+    <div class="panel noprint">
+      <div class="card" id="props">
+        <h2 id="propTitle">Nessun modulo selezionato</h2>
+        <div id="propBody" class="note">Crea un modulo o selezionane uno sulla pianta.</div>
       </div>
-      <label>Le travi corrono lungo
-        <select id="hDir"><option value="y">la profondità (appoggiate sui correnti in larghezza)</option><option value="x">la larghezza (appoggiate sui correnti in profondità)</option></select></label>
-      <div class="row">
-        <label>Interasse travi (m) <input type="number" id="hSp" value="0.50" step="0.05" min="0.2" max="1"></label>
-        <label>Travi disponibili (m) <input type="text" id="hBeams" value="2.50, 3.00"></label>
+      <div class="card" style="margin-top:10px">
+        <h2>Impostazioni generali</h2>
+        <label>Carico di progetto <select id="gQ"><option value="5" selected>5,0 kN/m² (500 kg/m²)</option><option value="7.5">7,5 kN/m² (750 kg/m²)</option><option value="3">3,0 kN/m²</option></select></label>
+        <div class="row"><label>Dislivello in larghezza (cm) <input type="number" id="gSlX" value="0"></label><label>in profondità (cm) <input type="number" id="gSlY" value="0"></label></div>
+        <label>Correnti di squadra (in pianta, al livello più basso) <select id="gSq"><option value="1" selected>una per modulo</option><option value="2">una ogni campata</option><option value="0">nessuna</option></select></label>
+        <label>Diagonali sul perimetro <select id="gDiag"><option value="1">ogni campata</option><option value="2" selected>una ogni due</option><option value="3">una ogni tre</option><option value="0">nessuna</option></select></label>
+        <details style="margin:0;padding:8px 10px"><summary style="font-size:13px">Spessori, travi, tavole, Fast Stage</summary>
+          <div class="row"><label>Spessore Event (m) <input type="number" id="gThkE" value="0.20" step="0.01"></label><label>Spessore H20 (m) <input type="number" id="gThkH" value="0.30" step="0.01"></label></div>
+          <div class="row"><label>Travi H20 disponibili (m) <input type="text" id="gBeams" value="2.50, 3.00"></label></div>
+          <div class="row"><label>Tavola L (m) <input type="number" id="gBL" value="2.00" step="0.01"></label><label>Tavola l (m) <input type="number" id="gBW" value="0.50" step="0.01"></label><label>kg/m² <input type="number" id="gBKg" value="13"></label></div>
+          <div class="row"><label>Fast: pedana 1×1 (kg) <input type="number" id="gFD" value="20"></label><label>gamba (kg) <input type="number" id="gFL" value="2.5" step="0.1"></label><label>cavalla (kg) <input type="number" id="gFC" value="6"></label></div>
+          <div class="row"><label>Gambe per modulo <input type="number" id="gFLm" value="4" min="1"></label><label>Cavalle per modulo <input type="number" id="gFCm" value="4" min="0"></label></div>
+          <label class="check"><input type="checkbox" id="gFShared"> Fast: gambe e cavalle condivise tra moduli attaccati</label>
+          <label>Fast: gambe disponibili (m) <input type="text" id="gFLegs" value="0.20, 0.40, 0.60, 0.80, 1.00"></label>
+          <label>Fast: spessore pedana (m) <input type="number" id="gThkF" value="0.10" step="0.01"></label>
+          <span class="note">Pesi Fast Stage di esempio: mettete quelli reali.</span>
+        </details>
       </div>
-      <div class="row">
-        <label>Tavola: lunghezza (m) <input type="number" id="bL" value="2.00" step="0.01"></label>
-        <label>larghezza (m) <input type="number" id="bW" value="0.50" step="0.01"></label>
-        <label>peso (kg/m²) <input type="number" id="bKg" value="13" step="0.5"></label>
-      </div>
-      <label>Spessore dal piano al nodo superiore (m) <input type="number" id="hThk" value="0.30" step="0.01" min="0"></label>
-      <span class="note">Tavola predefinita: pannello 3 strati 2,00 × 0,50 m, 27 mm. Cambia misure e peso con quelli delle vostre tavole.</span>
-    </div>
-
-    <div class="card hide" id="cardFast">
-      <h2>Fast Stage</h2>
-      <div class="row">
-        <label>Peso pedana 1×1 (kg) <input type="number" id="fDeck" value="20" step="0.5"></label>
-        <label>Peso gamba (kg) <input type="number" id="fLeg" value="2.5" step="0.1"></label>
-        <label>Peso cavalla (kg) <input type="number" id="fCav" value="6" step="0.1"></label>
-      </div>
-      <div class="row">
-        <label>Gambe per modulo 2×2 <input type="number" id="fLegsMod" value="4" min="1" max="9"></label>
-        <label>Cavalle per modulo 2×2 <input type="number" id="fCavMod" value="4" min="0" max="12"></label>
-      </div>
-      <label class="check"><input type="checkbox" id="fShared"> Gambe e cavalle condivise tra moduli vicini</label>
-      <label>Altezze delle gambe disponibili (m) <input type="text" id="fLegs" value="0.20, 0.40, 0.60, 0.80, 1.00"></label>
-      <label>Spessore pedana (m) <input type="number" id="fThk" value="0.10" step="0.01"></label>
-      <span class="note">Non ho trovato dati pubblici del sistema Fast Stage: i pesi sono di esempio, mettete quelli reali e il conteggio di gambe e cavalle del vostro modulo.</span>
-    </div>
-
-    <div class="card">
-      <h2>Terreno e accessori</h2>
-      <div class="row">
-        <label>Dislivello lungo la larghezza (cm) <input type="number" id="slX" value="0" step="1"></label>
-        <label>Dislivello lungo la profondità (cm) <input type="number" id="slY" value="0" step="1"></label>
-      </div>
-      <span class="note">Positivo se il terreno sale verso destra e verso il fondo del palco (guardando dal pubblico).</span>
-      <label>Parapetti
-        <select id="rail"><option value="none">Nessuno</option><option value="back">Solo fondo</option><option value="3" selected>Fondo e lati</option><option value="all">Tutti i lati</option></select></label>
-      <label class="layher">Diagonali sul perimetro
-        <select id="diag"><option value="1">In ogni campata</option><option value="2" selected>Una campata ogni due</option><option value="3">Una campata ogni tre</option><option value="0">Nessuna (pedane basse)</option></select></label>
     </div>
   </div>
 
-  <div class="kpi" id="kpi"></div>
-  <div class="msgs" id="msgs"></div>
-
-  <div class="tabs" id="tabs">
-    <button data-t="plan" class="on">Pianta</button>
-    <button data-t="bom">Distinta</button>
+  <div class="tabs noprint" id="tabs">
+    <button data-t="bom" class="on">Distinta</button>
     <button data-t="jack">Altezze e basette</button>
     <button data-t="load">Carichi</button>
     <button data-t="set">Colori</button>
   </div>
-
-  <section id="p_plan">
-    <div class="row noprint" style="margin:8px 0"><label class="check"><input type="checkbox" id="showDeck" checked> Mostra il piano (pedane, travi, tavole)</label><button class="ghost small" id="prPlan">Stampa / PDF</button></div>
-    <canvas class="plan" id="plan"></canvas>
-    <img class="planimg" id="planImg" alt="Pianta">
-    <p class="note">Vista dall'alto, pubblico in basso. I correnti sono colorati con il vostro codice colori per lunghezza. I punti sono i montanti.</p>
-  </section>
-
-  <section id="p_bom" class="hide">
-    <div class="bar noprint"><button class="ghost small" id="bomCsv">Esporta CSV</button><button class="ghost small" id="prBom">Stampa / PDF</button></div>
+  <section id="p_bom">
+    <div class="bar noprint"><button class="ghost small" id="bomCsv">Esporta CSV</button></div>
     <div class="scroll"><table><thead><tr><th>Componente</th><th>Misura</th><th style="text-align:right">Q.tà</th><th style="text-align:right">Peso cad. (kg)</th><th style="text-align:right">Peso tot. (kg)</th><th>Codice</th></tr></thead><tbody id="bomRows"></tbody></table></div>
-    <p class="note">Pesi e codici Layher dai cataloghi Allround ed Event. Il numero di livelli di correnti e di diagonali è una stima: segui le istruzioni di montaggio e il calcolo per la tua altezza.</p>
+    <p class="note">Pesi e codici Layher dai cataloghi Allround ed Event. Livelli di correnti e diagonali sono una stima: segui le istruzioni di montaggio e il calcolo.</p>
   </section>
-
   <section id="p_jack" class="hide">
-    <p class="note" style="margin-top:8px" id="jackIntro"></p>
+    <p class="note" id="jackIntro"></p>
     <div class="scroll"><table><thead id="jackHead"></thead><tbody id="jackRows"></tbody></table></div>
   </section>
-
   <section id="p_load" class="hide">
     <div class="scroll"><table><thead><tr><th>Voce</th><th style="text-align:right">Valore</th><th>Note</th></tr></thead><tbody id="loadRows"></tbody></table></div>
-    <p class="note">Carichi verticali per area di influenza: carico di progetto più il peso proprio del palco. Non comprendono vento, carichi orizzontali, appendimenti, coperture o carichi concentrati (subwoofer, regie, americane): quelli vanno calcolati a parte.</p>
+    <p class="note">Carichi verticali per area di influenza (carico di progetto + peso proprio). Esclusi vento, carichi orizzontali, appendimenti, coperture e carichi concentrati.</p>
   </section>
-
   <section id="p_set" class="hide">
-    <p class="note" style="margin-top:8px">Il vostro codice colori per le lunghezze Layher. Lo usano la pianta e la distinta, e resta salvato in questo browser.</p>
+    <p class="note">Il vostro codice colori per le lunghezze Layher, usato in pianta e in distinta.</p>
     <div class="colors" id="colors"></div>
     <div class="bar"><button class="ghost small" id="colReset">Ripristina i colori</button></div>
   </section>
 
-  <details>
-    <summary>Come calcola</summary>
-    <ul>
-      <li><b>Griglia</b>: per le pedane Event la campata è quella del modulo. Per le travi H20 scegli tu le campate, e l'ultima si adatta con il corrente più vicino al resto.</li>
-      <li><b>Montanti e basette</b>: i nodi dei montanti sono ogni 0,5 m. La basetta recupera la differenza: basetta 60 fino a 41 cm di corsa, basetta 80 fino a 55 cm. Con il dislivello ogni punto può avere un montante diverso.</li>
-      <li><b>Correnti</b>: un livello a terra, uno sotto il piano e livelli intermedi in modo che tra due livelli non ci siano più di 2 m.</li>
-      <li><b>Travi H20</b>: verifica indicativa a flessione, taglio e freccia con i valori della trave Doka H20 top (M 5 kNm, Q 11 kN, EI 450 kNm²).</li>
-      <li><b>Fast Stage</b>: modulo 2×2 con quattro pedane 1×1. Gambe e cavalle per modulo si impostano, perché dipendono dal vostro sistema.</li>
-    </ul>
-  </details>
-  <details>
-    <summary>Fonti</summary>
+  <details class="noprint">
+    <summary>Fonti dei dati</summary>
     <ul>
       <li><a href="https://byggematerialer.dk/layher-allround-scaffolding-1391401/fil-files/EN_Allround_Catalogue.pdf" target="_blank" rel="noopener">Layher, catalogo Allround (pesi e codici)</a></li>
       <li><a href="https://byggematerialer.dk/layher-event-systems-1391399/fil-files/EN_Event_Catalogue.pdf" target="_blank" rel="noopener">Layher, catalogo Event Systems (moduli EV, pedane, traversi)</a></li>
@@ -234,6 +198,13 @@
     </ul>
   </details>
 </main>
+
+<dialog id="dlg">
+  <h2 style="margin-top:0">Nuovo modulo</h2>
+  <div id="dlgBody"></div>
+  <div class="bar" style="justify-content:flex-end;margin-bottom:0"><button class="ghost" id="dlgCancel">Annulla</button><button id="dlgOk">Aggiungi alla pianta</button></div>
+</dialog>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const fmtNum = (n, d = 1) => Number.isFinite(n) ? n.toFixed(d).replace('.', ',') : '—';
@@ -366,406 +337,676 @@ function keepFocus(fn) {
 
 const num = (v, d = 0) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : d; };
 const r2 = (x) => Math.round(x * 100) / 100;
-const fm = (x, d = 2) => fmtNum(x, d);
 const LEN = (x) => fmtNum(Number(x), 2);
+const fm = (x, d = 2) => fmtNum(x, d);
 
-// ---------------- CATALOGO LAYHER (pesi kg, codici) ----------------
+// ================= CATALOGO =================
+const HN = (L) => 'H' + String(Number(L)); // montanti: H0.5, H1, H1.5, H2, H3…
 const STD = { 0.5: [2.7, '2617.050'], 1.0: [4.9, '2617.100'], 1.5: [7.1, '2617.150'], 2.0: [9.3, '2617.200'], 2.5: [11.5, '2617.250'], 3.0: [13.7, '2617.300'], 4.0: [18.1, '2617.400'] };
-const OLEDGER = { 0.73: [2.9, '2601.073'], 1.09: [4.0, '2601.109'], 1.57: [5.5, '2601.157'], 2.07: [7.0, '2601.207'], 2.57: [8.5, '2601.257'], 3.07: [10.1, '2601.307'], 2.0: [6.8, '—'], 2.5: [8.3, '—'] };
-const UREINF = { 1.57: [9.4, '2618.157'], 2.07: [12.7, '2618.207'], 2.57: [15.7, '2618.257'], 3.07: [19.0, '2618.307'], 2.0: [12.5, '2618.200'], 2.5: [15.5, '2618.250'] };
-const DIAG = { 0.73: [7.1, '2683.073'], 1.09: [7.6, '2683.109'], 1.57: [8.2, '2683.157'], 2.0: [9.1, '2683.200'], 2.07: [9.2, '2683.207'], 2.57: [10.0, '2683.257'], 3.07: [11.1, '2683.307'] };
-const TOE = { 0.73: [1.8, '2644.073'], 1.09: [2.5, '2644.109'], 1.57: [3.4, '2644.157'], 2.07: [4.4, '2644.207'], 2.57: [5.4, '2644.257'], 3.07: [6.3, '2644.307'], 2.0: [4.3, '—'] };
+const OLEDGER = { '0.73': [2.9, '2601.073'], '1.09': [4.0, '2601.109'], '1.57': [5.5, '2601.157'], '2.07': [7.0, '2601.207'], '2.57': [8.5, '2601.257'], '3.07': [10.1, '2601.307'] };
+const UREINF = { '1.57': [9.4, '2618.157'], '2.07': [12.7, '2618.207'], '2.57': [15.7, '2618.257'], '3.07': [19.0, '2618.307'], '2.00': [12.5, '2618.200'], '2.50': [15.5, '2618.250'], '3.00': [18.5, '2618.300'] };
+const DIAG = { '0.73': [7.1, '2683.073'], '1.09': [7.6, '2683.109'], '1.57': [8.2, '2683.157'], '2.00': [9.1, '2683.200'], '2.07': [9.2, '2683.207'], '2.50': [9.9, '2683.250'], '2.57': [10.0, '2683.257'], '3.00': [11.0, '2683.300'], '3.07': [11.1, '2683.307'] };
+const TOE = { '0.73': [1.8, '2644.073'], '1.09': [2.5, '2644.109'], '1.57': [3.4, '2644.157'], '2.07': [4.4, '2644.207'], '2.57': [5.4, '2644.257'], '3.07': [6.3, '2644.307'] };
 const JACK = { 60: { kg: 3.6, code: '4001.060', travel: 0.41 }, 80: { kg: 4.9, code: '4002.080', travel: 0.55 } };
-const COLLAR = { kg: 1.41, code: '2602.000', h: 0.24 };
-const EVMOD = {
-  EV104: { bx: 2.07, by: 2.07, deck: [1.04, 2.07], per: 2, tr: 2.07, trKg: 12.0, trCode: '5400.050', deckKg: 34.27, deckCode: '5402.209', load: 7.5 },
-  EV100: { bx: 2.00, by: 2.00, deck: [1.00, 2.00], per: 2, tr: 2.00, trKg: 11.4, trCode: '5400.040', deckKg: 32.52, deckCode: '5402.206', load: 7.5 },
-  EV86:  { bx: 2.57, by: 2.07, deck: [0.86, 2.07], per: 3, tr: 2.57, trKg: 14.6, trCode: '5400.070', deckKg: 30.21, deckCode: '5402.202', load: 5.0 },
-  EV86P: { bx: 2.57, by: 2.07, deck: [0.86, 2.07], per: 3, tr: 2.57, trKg: 14.6, trCode: '5400.070', deckKg: 30.21, deckCode: '5402.202', load: 7.5, support: true },
-  EV86Q: { bx: 2.57, by: 2.57, deck: [0.86, 2.57], per: 3, tr: 2.57, trKg: 14.6, trCode: '5400.070', deckKg: 36.68, deckCode: '5402.204', load: 5.0 },
+const COLLAR = { kg: 1.41, code: '2602.000' };
+const EV = {
+  EV104: { bx: 2.07, by: 2.07, deck: [1.04, 2.07], per: 2, trKg: 12.0, trCode: '5400.050', deckKg: 34.27, deckCode: '5402.209', load: 7.5, label: 'EV 104 · 2,07 × 2,07' },
+  EV100: { bx: 2.00, by: 2.00, deck: [1.00, 2.00], per: 2, trKg: 11.4, trCode: '5400.040', deckKg: 32.52, deckCode: '5402.206', load: 7.5, label: 'EV 100 · 2,00 × 2,00' },
+  EV86:  { bx: 2.57, by: 2.07, deck: [0.86, 2.07], per: 3, trKg: 14.6, trCode: '5400.070', deckKg: 30.21, deckCode: '5402.202', load: 5.0, label: 'EV 86 · 2,57 × 2,07' },
+  EV86P: { bx: 2.57, by: 2.07, deck: [0.86, 2.07], per: 3, trKg: 14.6, trCode: '5400.070', deckKg: 30.21, deckCode: '5402.202', load: 7.5, support: true, label: 'EV 86+ · 2,57 × 2,07 rinforzato' },
+  EV86Q: { bx: 2.57, by: 2.57, deck: [0.86, 2.57], per: 3, trKg: 14.6, trCode: '5400.070', deckKg: 36.68, deckCode: '5402.204', load: 5.0, label: 'EV 86Q · 2,57 × 2,57' },
 };
 const H20 = { M: 5.0, Q: 11.0, EI: 450, kgm: 5.2 };
-const LEDGER_LENGTHS = [0.73, 1.09, 1.57, 2.07, 2.57, 3.07];
+const LEDGERS = [0.50, 0.73, 0.86, 1.09, 1.57, 2.07, 2.57, 3.07];
+const SYS = { event: 'Layher + pedane Event', h20: 'Layher + travi H20 e tavole', fast: 'Fast Stage', free: 'Libero (solo ingombro)' };
+const SYSCOL = { event: '#3fb6a8', h20: '#e6c84a', fast: '#7aa7e8', free: '#9a9ea6' };
 
-// ---------------- COLORI ----------------
-const DEF_COL = { '0.73': '#e05c5c', '1.09': '#e0a04a', '1.57': '#e6d35a', '2.07': '#5cb85c', '2.57': '#4a8fe0', '3.07': '#a06ae0', '2.00': '#5cb8a8', '2.50': '#e06aa8' };
-let COL = store.get('pal_colors', DEF_COL);
+// ================= COLORI =================
+// codice colori per lunghezza: 0,73 senza colore (zincato), 2,07 nere, 2,57 verdi
+// codice colori
+// correnti: stessa lunghezza = stesso colore. Diagonali: colore per campata (D + lunghezza della campata)
+const DEF_COL = { '0.50': '#8fa3b8', '0.73': '#b8bcc4', '0.86': '#d9dde3', '1.09': '#8b5a2b', '1.57': '#e6d35a', '2.07': '#111111', '2.57': '#3cb44b', '3.07': '#a06ae0', 'D2.07': '#ffffff', 'D2.57': '#f2d21b' };
+const COL_NAME = { '0.50': 'metrico', '0.73': 'senza colore', '0.86': 'cavalla alluminio piccola', '1.09': 'marrone', '2.07': 'nero', '2.57': 'verde', 'D2.07': 'bianca, lunga 2,60', 'D2.57': 'gialla, lunga 3,18' };
+// diagonali: il colore è quello della loro lunghezza (2,60 bianca per campate 2,07; 3,18 gialla per campate 2,57)
+const DIAG_LEN = { '2.07': '2.60', '2.57': '3.18' };
+const DEF_OWN = { '0.50': true, '0.73': true, '0.86': true, '1.09': true, '1.57': false, '2.07': true, '2.57': true, '3.07': false, 'D2.07': true, 'D2.57': true };
+const diagCol = (L) => COL['D' + Number(L).toFixed(2)] || '#9a9ea6';
+let COL = { ...DEF_COL, ...store.get('pal_colors5', {}) }, OWN = { ...DEF_OWN, ...store.get('pal_own4', {}) };
 const colOf = (L) => COL[Number(L).toFixed(2)] || '#9a9ea6';
 function renderColors() {
-  $('colors').innerHTML = Object.keys(DEF_COL).map(k => `<label><input type="color" data-l="${k}" value="${COL[k] || DEF_COL[k]}"> ${k.replace('.', ',')} m</label>`).join('');
-  $('colors').querySelectorAll('input').forEach(i => i.addEventListener('input', () => { COL[i.dataset.l] = i.value; store.set('pal_colors', COL); calc(); }));
+  $('colors').innerHTML = Object.keys(DEF_COL).map(k => `<div class="card" style="padding:8px 10px;gap:4px"><label><input type="color" data-l="${k}" value="${COL[k] || DEF_COL[k]}"> <b>${k.startsWith('D') ? 'Diagonale campata ' + k.slice(1).replace('.', ',') + ' × 2 m' : 'Corrente ' + k.replace('.', ',') + ' m'}</b> <span class="note">${COL_NAME[k] || ''}</span></label><label><input type="checkbox" data-o="${k}" ${OWN[k] !== false ? 'checked' : ''}> in magazzino</label></div>`).join('');
+  $('colors').querySelectorAll('[data-l]').forEach(i => i.addEventListener('input', () => { COL[i.dataset.l] = i.value; store.set('pal_colors5', COL); draw(); compute(); }));
+  $('colors').querySelectorAll('[data-o]').forEach(i => i.addEventListener('change', () => { OWN[i.dataset.o] = i.checked; store.set('pal_own4', OWN); compute(); }));
 }
-$('colReset').addEventListener('click', () => { COL = { ...DEF_COL }; store.set('pal_colors', COL); renderColors(); calc(); });
+$('colReset').addEventListener('click', () => { COL = { ...DEF_COL }; OWN = { ...DEF_OWN }; store.set('pal_colors5', COL); store.set('pal_own4', OWN); renderColors(); draw(); compute(); });
 
-// ---------------- INPUT ----------------
-const IDS = ['sys', 'W', 'D', 'H', 'q', 'evMod', 'evDir', 'evThk', 'hLx', 'hLy', 'hDir', 'hSp', 'hBeams', 'bL', 'bW', 'bKg', 'hThk', 'fDeck', 'fLeg', 'fCav', 'fLegsMod', 'fCavMod', 'fShared', 'fLegs', 'fThk', 'slX', 'slY', 'rail', 'diag'];
-['hLx', 'hLy'].forEach(id => $(id).innerHTML = [1.57, 2.07, 2.57, 3.07].map(v => `<option value="${v}" ${v === 2.57 && id === 'hLx' || v === 2.07 && id === 'hLy' ? 'selected' : ''}>${LEN(v)}</option>`).join(''));
-const saved = store.get('pal_in', null);
-if (saved) IDS.forEach(id => { if (id in saved) { const el = $(id); if (el.type === 'checkbox') el.checked = saved[id]; else el.value = saved[id]; } });
-IDS.forEach(id => $(id).addEventListener(['sys', 'q', 'evMod', 'evDir', 'hLx', 'hLy', 'hDir', 'rail', 'diag', 'fShared'].includes(id) ? 'change' : 'input', () => {
-  const o = {}; IDS.forEach(k => { const el = $(k); o[k] = el.type === 'checkbox' ? el.checked : el.value; }); store.set('pal_in', o); calc();
-}));
-const V = (id) => $(id).type === 'checkbox' ? $(id).checked : num($(id).value);
-
-// ---------------- GRIGLIA ----------------
-// riempie una lunghezza con campate di L; il resto con il corrente più vicino
-function fillBays(total, L, allowMix) {
-  const n = Math.max(1, Math.floor(total / L + 1e-6));
-  const bays = Array(n).fill(L);
-  const rest = total - n * L;
-  if (allowMix && rest > 0.36) {
-    let best = LEDGER_LENGTHS[0]; for (const l of LEDGER_LENGTHS) if (Math.abs(l - rest) < Math.abs(best - rest)) best = l;
-    const up = LEDGER_LENGTHS.find(l => l >= rest - 0.05); if (up && up - rest <= 0.3) best = up;   // meglio un po' più grande che più piccolo
-    bays.push(best);
-  } else if (!allowMix && rest > L / 2) bays.push(L);
-  return bays;
+// ================= STATO =================
+// modulo = blocco di nx × ny celle identiche di w × d metri, angolo in alto a sinistra in (x, y)
+let uid = 1;
+const newBlock = (o) => ({ id: uid++, name: '', sys: 'event', ev: 'EV86', evDir: 'y', beamDir: 'y', sp: 0.5, w: 2.07, d: 2.57, nx: 1, ny: 1, x: 0, y: 0, H: 1.2, rails: { back: true, left: true, right: true, front: false }, ...o });
+let S = store.get('pal_proj', null);
+if (!S || !Array.isArray(S.blocks)) S = { blocks: [newBlock({ name: 'Palco', nx: 6, ny: 3 })] };
+uid = Math.max(0, ...S.blocks.map(b => b.id)) + 1;
+let sel = new Set();
+const blk = (id) => S.blocks.find(b => b.id === id);
+const BW = (b) => b.w * b.nx, BD = (b) => b.d * b.ny;
+// cronologia
+let hist = [JSON.stringify(S)], hpos = 0;
+function commit() {
+  const s = JSON.stringify(S);
+  if (s === hist[hpos]) return;
+  hist = hist.slice(0, hpos + 1); hist.push(s); if (hist.length > 100) hist.shift(); hpos = hist.length - 1;
+  store.set('pal_proj', S);
 }
-const cum = (arr) => arr.reduce((a, v) => (a.push(a[a.length - 1] + v), a), [0]);
+function restore(i) { hpos = i; S = JSON.parse(hist[i]); sel = new Set([...sel].filter(id => blk(id))); store.set('pal_proj', S); refresh(); }
+$('bUndo').addEventListener('click', () => hpos > 0 && restore(hpos - 1));
+$('bRedo').addEventListener('click', () => hpos < hist.length - 1 && restore(hpos + 1));
 
-// montante + basetta per raggiungere il nodo superiore all'altezza R dal terreno
+// ================= VISTA =================
+const cv = $('cv'); let V = { s: 40, ox: 40, oy: 40 }, dpr = 1;
+function resize() { dpr = devicePixelRatio || 1; cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; }
+const toPx = (x, y) => [V.ox + x * V.s, V.oy + y * V.s];
+const toM = (px, py) => [(px - V.ox) / V.s, (py - V.oy) / V.s];
+function fit() {
+  resize();
+  if (!S.blocks.length) { V = { s: 40 * dpr, ox: 60 * dpr, oy: 60 * dpr }; draw(); return; }
+  const x0 = Math.min(...S.blocks.map(b => b.x)), y0 = Math.min(...S.blocks.map(b => b.y)), x1 = Math.max(...S.blocks.map(b => b.x + BW(b))), y1 = Math.max(...S.blocks.map(b => b.y + BD(b)));
+  const pad = 60 * dpr, s = Math.min((cv.width - pad * 2) / Math.max(1, x1 - x0), (cv.height - pad * 2) / Math.max(1, y1 - y0));
+  V = { s, ox: pad - x0 * s + ((cv.width - pad * 2) - (x1 - x0) * s) / 2, oy: pad - y0 * s + ((cv.height - pad * 2) - (y1 - y0) * s) / 2 };
+  draw();
+}
+function zoom(f, cx, cy) { cx = cx ?? cv.width / 2; cy = cy ?? cv.height / 2; const [mx, my] = toM(cx, cy); V.s = Math.min(400 * dpr, Math.max(4 * dpr, V.s * f)); V.ox = cx - mx * V.s; V.oy = cy - my * V.s; draw(); }
+$('bZin').addEventListener('click', () => zoom(1.25)); $('bZout').addEventListener('click', () => zoom(0.8)); $('bFit').addEventListener('click', fit);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.15 : 0.87, (e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr); }, { passive: false });
+addEventListener('resize', () => { resize(); draw(); });
+
+// ================= GEOMETRIA =================
+const EPS = 0.005;
+function gaps() {
+  // distanze tra moduli separati che si "vedono" in orizzontale o in verticale
+  const out = [];
+  const B = S.blocks;
+  for (let i = 0; i < B.length; i++) for (let j = 0; j < B.length; j++) {
+    if (i === j) continue;
+    const a = B[i], b = B[j];
+    const ay0 = a.y, ay1 = a.y + BD(a), by0 = b.y, by1 = b.y + BD(b);
+    const ax0 = a.x, ax1 = a.x + BW(a), bx0 = b.x, bx1 = b.x + BW(b);
+    const oy0 = Math.max(ay0, by0), oy1 = Math.min(ay1, by1), ox0 = Math.max(ax0, bx0), ox1 = Math.min(ax1, bx1);
+    if (oy1 - oy0 > EPS && bx0 > ax1 + EPS && bx0 - ax1 <= 6) {
+      // b a destra di a: controlla che non ci sia un altro modulo in mezzo
+      const g = bx0 - ax1;
+      if (!B.some(c => c !== a && c !== b && c.x < bx0 - EPS && c.x + BW(c) > ax1 + EPS && c.y < oy1 && c.y + BD(c) > oy0)) out.push({ dir: 'x', a, b, g, pos: (oy0 + oy1) / 2, from: ax1, to: bx0 });
+    }
+    if (ox1 - ox0 > EPS && by0 > ay1 + EPS && by0 - ay1 <= 6) {
+      const g = by0 - ay1;
+      if (!B.some(c => c !== a && c !== b && c.y < by0 - EPS && c.y + BD(c) > ay1 + EPS && c.x < ox1 && c.x + BW(c) > ox0)) out.push({ dir: 'y', a, b, g, pos: (ox0 + ox1) / 2, from: ay1, to: by0 });
+    }
+  }
+  return out;
+}
+function overlaps() {
+  const o = new Set(), B = S.blocks;
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    const a = B[i], b = B[j];
+    if (a.x < b.x + BW(b) - EPS && b.x < a.x + BW(a) - EPS && a.y < b.y + BD(b) - EPS && b.y < a.y + BD(a) - EPS) { o.add(a.id); o.add(b.id); }
+  }
+  return o;
+}
+function touching(a, b) {
+  const sx = Math.abs(a.x + BW(a) - b.x) < EPS || Math.abs(b.x + BW(b) - a.x) < EPS;
+  const sy = Math.abs(a.y + BD(a) - b.y) < EPS || Math.abs(b.y + BD(b) - a.y) < EPS;
+  const oy = Math.min(a.y + BD(a), b.y + BD(b)) - Math.max(a.y, b.y), ox = Math.min(a.x + BW(a), b.x + BW(b)) - Math.max(a.x, b.x);
+  return (sx && oy > EPS) || (sy && ox > EPS);
+}
+
+// ================= DISEGNO =================
+let GAPS = [], rubber = null, hoverGap = null;
+function draw() {
+  if (!cv.width) resize();
+  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+  // griglia 1 m
+  const [mx0, my0] = toM(0, 0), [mx1, my1] = toM(cv.width, cv.height);
+  const step = V.s / dpr > 25 ? 1 : V.s / dpr > 8 ? 5 : 10;
+  g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.05)';
+  for (let x = Math.floor(mx0 / step) * step; x <= mx1; x += step) { const [p] = toPx(x, 0); g.beginPath(); g.moveTo(p, 0); g.lineTo(p, cv.height); g.stroke(); }
+  for (let y = Math.floor(my0 / step) * step; y <= my1; y += step) { const [, q] = toPx(0, y); g.beginPath(); g.moveTo(0, q); g.lineTo(cv.width, q); g.stroke(); }
+  const ov = overlaps();
+  for (const b of S.blocks) drawBlock(g, b, ov.has(b.id));
+  // bordi in comune (collegati)
+  g.strokeStyle = '#3fb6a8'; g.lineWidth = 3 * dpr; g.setLineDash([6 * dpr, 4 * dpr]);
+  for (let i = 0; i < S.blocks.length; i++) for (let j = i + 1; j < S.blocks.length; j++) {
+    const a = S.blocks[i], b = S.blocks[j]; if (!touching(a, b)) continue;
+    const x0 = Math.max(a.x, b.x), x1 = Math.min(a.x + BW(a), b.x + BW(b)), y0 = Math.max(a.y, b.y), y1 = Math.min(a.y + BD(a), b.y + BD(b));
+    const [p0, q0] = toPx(x0, y0), [p1, q1] = toPx(x1, y1); g.beginPath(); g.moveTo(p0, q0); g.lineTo(p1, q1); g.stroke();
+  }
+  g.setLineDash([]);
+  // quote tra moduli separati
+  GAPS = gaps().map(gp => {
+    const [p0, q0] = gp.dir === 'x' ? toPx(gp.from, gp.pos) : toPx(gp.pos, gp.from);
+    const [p1, q1] = gp.dir === 'x' ? toPx(gp.to, gp.pos) : toPx(gp.pos, gp.to);
+    g.strokeStyle = '#e0a04a'; g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(p0, q0); g.lineTo(p1, q1); g.stroke();
+    const t = 5 * dpr; g.beginPath();
+    if (gp.dir === 'x') { g.moveTo(p0, q0 - t); g.lineTo(p0, q0 + t); g.moveTo(p1, q1 - t); g.lineTo(p1, q1 + t); } else { g.moveTo(p0 - t, q0); g.lineTo(p0 + t, q0); g.moveTo(p1 - t, q1); g.lineTo(p1 + t, q1); }
+    g.stroke();
+    const label = fm(gp.g) + ' m', cx = (p0 + p1) / 2, cy = (q0 + q1) / 2;
+    g.font = `600 ${12 * dpr}px ui-monospace, monospace`; const tw = g.measureText(label).width + 10 * dpr, th = 18 * dpr;
+    g.fillStyle = hoverGap === gp.a.id + '-' + gp.b.id + gp.dir ? '#e0a04a' : '#2a2116'; g.fillRect(cx - tw / 2, cy - th / 2, tw, th);
+    g.strokeStyle = '#e0a04a'; g.strokeRect(cx - tw / 2, cy - th / 2, tw, th);
+    g.fillStyle = hoverGap === gp.a.id + '-' + gp.b.id + gp.dir ? '#1a0b09' : '#e0a04a'; g.textAlign = 'center'; g.fillText(label, cx, cy + 4 * dpr); g.textAlign = 'left';
+    return { ...gp, box: [cx - tw / 2, cy - th / 2, tw, th], key: gp.a.id + '-' + gp.b.id + gp.dir };
+  });
+  if (rubber) { g.strokeStyle = '#3fb6a8'; g.fillStyle = 'rgba(63,182,168,.1)'; g.lineWidth = 1 * dpr; const [x, y, w, h] = rubber; g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
+  g.fillStyle = '#9a9ea6'; g.font = `${11 * dpr}px system-ui`; g.fillText('↑ fondo palco · ↓ pubblico', 10 * dpr, cv.height - 10 * dpr);
+}
+function drawBlock(g, b, bad) {
+  const [x0, y0] = toPx(b.x, b.y), W = BW(b) * V.s, D = BD(b) * V.s, s = V.s, on = sel.has(b.id);
+  g.fillStyle = bad ? 'rgba(224,106,95,.25)' : 'rgba(255,255,255,.05)'; g.fillRect(x0, y0, W, D);
+  // contenuto delle celle
+  for (let j = 0; j < b.ny; j++) for (let i = 0; i < b.nx; i++) {
+    const cx = x0 + i * b.w * s, cy = y0 + j * b.d * s, cw = b.w * s, cd = b.d * s;
+    if (b.sys === 'event') {
+      const m = EV[b.ev], k = m.per, along = b.evDir === 'x';
+      g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1;
+      for (let t = 1; t < k; t++) { g.beginPath(); if (along) { g.moveTo(cx + cw * t / k, cy); g.lineTo(cx + cw * t / k, cy + cd); } else { g.moveTo(cx, cy + cd * t / k); g.lineTo(cx + cw, cy + cd * t / k); } g.stroke(); }
+    } else if (b.sys === 'h20') {
+      // travi (sotto, tratteggiate)
+      g.strokeStyle = 'rgba(230,200,74,.35)'; g.lineWidth = 1.5 * dpr; g.setLineDash([4 * dpr, 4 * dpr]);
+      const across = b.beamDir === 'y' ? b.w : b.d, n = Math.max(1, Math.ceil(across / Math.max(0.2, b.sp)));
+      for (let t = 0; t <= n; t++) { g.beginPath(); if (b.beamDir === 'y') { const xx = cx + cw * t / n; g.moveTo(xx, cy); g.lineTo(xx, cy + cd); } else { const yy = cy + cd * t / n; g.moveTo(cx, yy); g.lineTo(cx + cw, yy); } g.stroke(); }
+      g.setLineDash([]);
+    } else if (b.sys === 'fast') {
+      g.strokeStyle = 'rgba(122,167,232,.35)'; g.lineWidth = 1;
+      for (let t = 1; t < Math.round(b.w); t++) { g.beginPath(); g.moveTo(cx + t * s, cy); g.lineTo(cx + t * s, cy + cd); g.stroke(); }
+      for (let t = 1; t < Math.round(b.d); t++) { g.beginPath(); g.moveTo(cx, cy + t * s); g.lineTo(cx + cw, cy + t * s); g.stroke(); }
+    }
+  }
+  if (b.sys === 'h20') {
+    const bL = Math.max(0.2, num($('gBL').value, 2)), bWd = Math.max(0.1, num($('gBW').value, 0.5)), hor = b.beamDir === 'y';
+    g.save(); g.beginPath(); g.rect(x0, y0, W, D); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1;
+    const along = hor ? BD(b) : BW(b), long = hor ? BW(b) : BD(b);
+    for (let r = 0, k = 0; r < along - 1e-6; r += bWd, k++) {
+      g.beginPath();
+      if (hor) { g.moveTo(x0, y0 + r * s); g.lineTo(x0 + W, y0 + r * s); } else { g.moveTo(x0 + r * s, y0); g.lineTo(x0 + r * s, y0 + D); }
+      g.stroke();
+      for (let t = (k % 2 ? bL / 2 : bL); t < long - 1e-6; t += bL) {   // giunti di testa sfalsati
+        g.beginPath();
+        if (hor) { g.moveTo(x0 + t * s, y0 + r * s); g.lineTo(x0 + t * s, y0 + Math.min(r + bWd, along) * s); } else { g.moveTo(x0 + r * s, y0 + t * s); g.lineTo(x0 + Math.min(r + bWd, along) * s, y0 + t * s); }
+        g.stroke();
+      }
+    }
+    g.restore();
+  }
+  // bordi delle celle: correnti colorati per Layher
+  const layher = b.sys === 'event' || b.sys === 'h20';
+  const lines = (col, lw) => {
+    for (let j = 0; j <= b.ny; j++) { g.strokeStyle = col || (layher ? colOf(b.w) : SYSCOL[b.sys]); g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0 + j * b.d * s); g.lineTo(x0 + W, y0 + j * b.d * s); g.stroke(); }
+    for (let i = 0; i <= b.nx; i++) { g.strokeStyle = col || (layher ? colOf(b.d) : SYSCOL[b.sys]); g.lineWidth = lw; g.beginPath(); g.moveTo(x0 + i * b.w * s, y0); g.lineTo(x0 + i * b.w * s, y0 + D); g.stroke(); }
+  };
+  if (layher) lines('rgba(232,233,235,.75)', 5 * dpr);   // contorno chiaro: così si vedono anche i correnti neri
+  lines(null, (layher ? 3 : 1.5) * dpr);
+  if (layher) { g.fillStyle = '#e8e9eb'; for (let j = 0; j <= b.ny; j++) for (let i = 0; i <= b.nx; i++) { g.beginPath(); g.arc(x0 + i * b.w * s, y0 + j * b.d * s, Math.max(2, 3 * dpr), 0, 7); g.fill(); } }
+  // parapetti
+  g.strokeStyle = '#e06a5f'; g.lineWidth = 2 * dpr; g.setLineDash([2 * dpr, 3 * dpr]);
+  const r = b.rails || {}, o = 5 * dpr;
+  if (r.back) { g.beginPath(); g.moveTo(x0, y0 - o); g.lineTo(x0 + W, y0 - o); g.stroke(); }
+  if (r.front) { g.beginPath(); g.moveTo(x0, y0 + D + o); g.lineTo(x0 + W, y0 + D + o); g.stroke(); }
+  if (r.left) { g.beginPath(); g.moveTo(x0 - o, y0); g.lineTo(x0 - o, y0 + D); g.stroke(); }
+  if (r.right) { g.beginPath(); g.moveTo(x0 + W + o, y0); g.lineTo(x0 + W + o, y0 + D); g.stroke(); }
+  g.setLineDash([]);
+  // contorno e selezione
+  g.strokeStyle = on ? '#ffffff' : SYSCOL[b.sys]; g.lineWidth = (on ? 2.5 : 1.5) * dpr; g.strokeRect(x0, y0, W, D);
+  // etichetta
+  if (W > 60 * dpr && D > 30 * dpr) {
+    g.fillStyle = 'rgba(12,13,15,.75)'; const lbl1 = b.name || SYS[b.sys], lbl2 = `${b.nx}×${b.ny} · ${LEN(b.w)}×${LEN(b.d)} · h ${LEN(b.H)}`;
+    g.font = `600 ${12 * dpr}px system-ui`; const tw = Math.max(g.measureText(lbl1).width, (g.font = `${11 * dpr}px ui-monospace, monospace`, g.measureText(lbl2).width)) + 12 * dpr;
+    g.fillRect(x0 + 6 * dpr, y0 + 6 * dpr, Math.min(tw, W - 12 * dpr), 34 * dpr);
+    g.fillStyle = '#fff'; g.font = `600 ${12 * dpr}px system-ui`; g.fillText(lbl1, x0 + 12 * dpr, y0 + 20 * dpr, W - 24 * dpr);
+    g.fillStyle = '#cfd3da'; g.font = `${11 * dpr}px ui-monospace, monospace`; g.fillText(lbl2, x0 + 12 * dpr, y0 + 34 * dpr, W - 24 * dpr);
+  }
+  // quote esterne del modulo selezionato
+  if (on) {
+    g.fillStyle = '#ffffff'; g.font = `${11 * dpr}px ui-monospace, monospace`; g.textAlign = 'center';
+    g.fillText(`${LEN(BW(b))} m`, x0 + W / 2, y0 - 12 * dpr);
+    g.save(); g.translate(x0 - 12 * dpr, y0 + D / 2); g.rotate(-Math.PI / 2); g.fillText(`${LEN(BD(b))} m`, 0, 0); g.restore(); g.textAlign = 'left';
+    const h = 12 * dpr; g.fillStyle = '#ffffff'; g.fillRect(x0 + W - h / 2, y0 + D - h / 2, h, h); g.strokeStyle = '#0c0d0f'; g.lineWidth = 2 * dpr; g.strokeRect(x0 + W - h / 2, y0 + D - h / 2, h, h);
+  }
+}
+
+// ================= INTERAZIONE =================
+let act = null;   // {type:'move'|'resize'|'rubber'|'pan', ...}
+const ptr = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; };
+function hitBlock(px, py) { const [x, y] = toM(px, py); for (let i = S.blocks.length - 1; i >= 0; i--) { const b = S.blocks[i]; if (x >= b.x && x <= b.x + BW(b) && y >= b.y && y <= b.y + BD(b)) return b; } return null; }
+function hitHandle(px, py) { for (const id of sel) { const b = blk(id); if (!b) continue; const [hx, hy] = toPx(b.x + BW(b), b.y + BD(b)); if (Math.abs(px - hx) < 12 * dpr && Math.abs(py - hy) < 12 * dpr) return b; } return null; }
+function hitGap(px, py) { return GAPS.find(gp => px >= gp.box[0] && px <= gp.box[0] + gp.box[2] && py >= gp.box[1] && py <= gp.box[1] + gp.box[3]); }
+cv.addEventListener('pointerdown', (e) => {
+  cv.setPointerCapture(e.pointerId);
+  const [px, py] = ptr(e), add = e.shiftKey || e.ctrlKey || e.metaKey;
+  if ($('pan').checked || e.button === 1) { act = { type: 'pan', px, py, ox: V.ox, oy: V.oy }; return; }
+  const gp = hitGap(px, py); if (gp) { editGap(gp); return; }
+  const h = hitHandle(px, py); if (h) { act = { type: 'resize', b: h }; return; }
+  const b = hitBlock(px, py);
+  if (b) {
+    if (add) { sel.has(b.id) ? sel.delete(b.id) : sel.add(b.id); }
+    else if (!sel.has(b.id)) sel = new Set([b.id]);
+    const [mx, my] = toM(px, py);
+    act = { type: 'move', mx, my, start: [...sel].map(id => { const k = blk(id); return [id, k.x, k.y]; }), moved: false };
+  } else {
+    if (!add) sel.clear();
+    act = { type: 'rubber', px, py, base: new Set(sel) };
+  }
+  refreshPanel(); draw();
+});
+cv.addEventListener('pointermove', (e) => {
+  const [px, py] = ptr(e);
+  if (!act) { const gp = hitGap(px, py), h = hitHandle(px, py), b = hitBlock(px, py); const k = gp ? gp.key : null; if (k !== hoverGap) { hoverGap = k; draw(); } cv.style.cursor = gp ? 'pointer' : h ? 'nwse-resize' : b ? 'move' : $('pan').checked ? 'grab' : 'default'; return; }
+  if (act.type === 'pan') { V.ox = act.ox + px - act.px; V.oy = act.oy + py - act.py; draw(); return; }
+  const [mx, my] = toM(px, py);
+  if (act.type === 'move') {
+    let dx = mx - act.mx, dy = my - act.my;
+    // aggancio ai bordi degli altri moduli (magnete 15 cm)
+    const movers = act.start.map(([id, x, y]) => ({ b: blk(id), x: x + dx, y: y + dy }));
+    const others = S.blocks.filter(b => !sel.has(b.id)), mag = Math.max(0.15, 10 * dpr / V.s);
+    let bestX = null, bestY = null;
+    for (const m of movers) for (const o of others) {
+      for (const [a, c] of [[m.x, o.x + BW(o)], [m.x + BW(m.b), o.x], [m.x, o.x], [m.x + BW(m.b), o.x + BW(o)]]) { const d = c - a; if (Math.abs(d) < mag && (bestX == null || Math.abs(d) < Math.abs(bestX))) bestX = d; }
+      for (const [a, c] of [[m.y, o.y + BD(o)], [m.y + BD(m.b), o.y], [m.y, o.y], [m.y + BD(m.b), o.y + BD(o)]]) { const d = c - a; if (Math.abs(d) < mag && (bestY == null || Math.abs(d) < Math.abs(bestY))) bestY = d; }
+    }
+    if (bestX != null) dx += bestX; else dx = Math.round(dx * 100) / 100;
+    if (bestY != null) dy += bestY; else dy = Math.round(dy * 100) / 100;
+    act.start.forEach(([id, x, y]) => { const k = blk(id); k.x = r2(x + dx); k.y = r2(y + dy); });
+    act.moved = true; draw(); refreshPanel(true);
+  } else if (act.type === 'resize') {
+    const b = act.b; b.nx = Math.max(1, Math.round((mx - b.x) / b.w)); b.ny = Math.max(1, Math.round((my - b.y) / b.d)); draw(); refreshPanel(true);
+  } else if (act.type === 'rubber') {
+    rubber = [Math.min(px, act.px), Math.min(py, act.py), Math.abs(px - act.px), Math.abs(py - act.py)];
+    const [ax, ay] = toM(rubber[0], rubber[1]), [bx, by] = toM(rubber[0] + rubber[2], rubber[1] + rubber[3]);
+    sel = new Set(act.base); S.blocks.forEach(b => { if (b.x < bx && b.x + BW(b) > ax && b.y < by && b.y + BD(b) > ay) sel.add(b.id); });
+    draw();
+  }
+});
+cv.addEventListener('pointerup', () => { if (act && (act.type === 'move' || act.type === 'resize')) { commit(); compute(); } rubber = null; act = null; refreshPanel(); draw(); });
+
+function editGap(gp) {
+  const v = prompt(`Distanza tra «${gp.a.name || SYS[gp.a.sys]}» e «${gp.b.name || SYS[gp.b.sys]}» (m). Si sposta il modulo ${gp.dir === 'x' ? 'a destra' : 'più in basso'}. Scrivi 0 per attaccarli.`, fm(gp.g));
+  if (v == null) return;
+  const nv = num(v, gp.g); if (nv < 0) return;
+  const d = nv - gp.g;
+  // si spostano il modulo b e tutti quelli collegati dietro di lui nella stessa direzione
+  const moveSet = new Set([gp.b.id]);
+  let grow = true;
+  while (grow) { grow = false; for (const c of S.blocks) if (!moveSet.has(c.id) && c.id !== gp.a.id && S.blocks.some(m => moveSet.has(m.id) && touching(m, c)) && (gp.dir === 'x' ? c.x >= gp.b.x - EPS : c.y >= gp.b.y - EPS)) { moveSet.add(c.id); grow = true; } }
+  moveSet.forEach(id => { const c = blk(id); if (gp.dir === 'x') c.x = r2(c.x + d); else c.y = r2(c.y + d); });
+  commit(); refresh();
+}
+
+// tastiera
+addEventListener('keydown', (e) => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName) || $('dlg').open) return;
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? $('bRedo').click() : $('bUndo').click(); return; }
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') { e.preventDefault(); $('bRedo').click(); return; }
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'd') { e.preventDefault(); $('bDup').click(); return; }
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'a') { e.preventDefault(); sel = new Set(S.blocks.map(b => b.id)); refresh(); return; }
+  if (k === 'Delete' || k === 'Backspace') { if (sel.size) { e.preventDefault(); $('bDel').click(); } return; }
+  const st = e.shiftKey ? 0.1 : 0.01, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[k];
+  if (mv && sel.size) { e.preventDefault(); sel.forEach(id => { const b = blk(id); b.x = r2(b.x + mv[0]); b.y = r2(b.y + mv[1]); }); commit(); refresh(); }
+});
+
+// ================= PANNELLO PROPRIETÀ =================
+const FIELDS = [
+  ['name', 'Nome', 'text'], ['sys', 'Sistema', 'sys'], ['ev', 'Modulo Event', 'ev'], ['evDir', 'Pedane Event', 'evDir'],
+  ['beamDir', 'Tavole', 'beamDir'], ['sp', 'Interasse travi (m)', 'num'],
+  ['w', 'Larghezza modulo (m)', 'len'], ['d', 'Profondità modulo (m)', 'len'], ['nx', 'Ripetizioni in larghezza', 'int'], ['ny', 'Ripetizioni in profondità', 'int'],
+  ['H', 'Altezza piano (m)', 'num'], ['x', 'Posizione X (m)', 'num'], ['y', 'Posizione Y (m)', 'num'],
+];
+const showField = (f, sys) => ({ ev: sys === 'event', evDir: sys === 'event', beamDir: sys === 'h20', sp: sys === 'h20' })[f] ?? true;
+const COL_DOT = (c) => { const h = (c || '').toLowerCase(); return h === '#111111' ? '⚫' : h === '#3cb44b' ? '🟢' : h === '#8b5a2b' ? '🟤' : h === '#f2d21b' || h === '#e6d35a' ? '🟡' : h === '#a06ae0' ? '🟣' : h === '#ffffff' ? '⚪' : '◻️'; };
+function lenSelect(f, label, val, mixed, sys) {
+  if (sys === 'fast' || sys === 'free') return null;
+  const cur = mixed ? null : r2(val), std = LEDGERS.includes(cur);
+  const sw = (L) => `<span class="lsw" style="background:${colOf(L)}"></span>`;
+  const opt = (L) => { const k = lk(L), nm = COL_NAME[k] || '', own = OWN[k] !== false; return `<option value="${L}" ${cur === L ? 'selected' : ''} style="background:${colOf(L)};color:${['#111111', '#8b5a2b', '#a06ae0'].includes(colOf(L)) ? '#fff' : '#000'}">${COL_DOT(colOf(L))} ${LEN(L)} m${nm ? ' · ' + nm : ''}${own ? '' : ' · non in magazzino'}</option>`; };
+  return `<label>${label}<span class="lenwrap">${!mixed && std ? sw(cur) : ''}<select data-f="${f}" data-len="1">${mixed ? '<option value="">vari</option>' : ''}${!mixed && !std ? `<option value="${cur}" selected>${LEN(cur)} m · fuori misura</option>` : ''}${LEDGERS.map(opt).join('')}<option value="altra">Altra misura…</option></select></span></label>`;
+}
+function fieldHtml(f, label, type, val, mixed, sys) {
+  if (type === 'len') { const h = lenSelect(f, label, val, mixed, sys); if (h) return h; type = 'num'; }
+  const ph = mixed ? 'placeholder="vari"' : '', v = mixed ? '' : esc(typeof val === 'number' ? r2(val) : val);
+  if (type === 'sys') return `<label>${label}<select data-f="${f}">${mixed ? '<option value="">vari</option>' : ''}${Object.entries(SYS).map(([k, t]) => `<option value="${k}" ${!mixed && val === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  if (type === 'ev') return `<label>${label}<select data-f="${f}">${mixed ? '<option value="">vari</option>' : ''}${Object.entries(EV).map(([k, m]) => `<option value="${k}" ${!mixed && val === k ? 'selected' : ''}>${m.label}</option>`).join('')}</select></label>`;
+  if (type === 'evDir' || type === 'beamDir') {
+    // pedane Event: traversi lungo y = pedane orizzontali; travi lungo y = tavole orizzontali
+    const opts = [['y', 'orizzontali (lato lungo in larghezza)'], ['x', 'verticali (lato lungo in profondità)']];
+    return `<label>${label}<select data-f="${f}">${mixed ? '<option value="">vari</option>' : ''}${opts.map(([v, t]) => `<option value="${v}" ${!mixed && val === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  }
+  return `<label>${label}<input type="${type === 'text' ? 'text' : 'number'}" data-f="${f}" value="${v}" ${ph} step="${type === 'int' ? 1 : 0.01}" ${type === 'int' ? 'min="1"' : ''}></label>`;
+}
+function refreshPanel(onlyValues) {
+  const bs = [...sel].map(blk).filter(Boolean);
+  if (!bs.length) { $('propTitle').textContent = 'Nessun modulo selezionato'; $('propBody').innerHTML = '<span class="note">Crea un modulo o selezionane uno sulla pianta.</span>'; return; }
+  const same = (f) => bs.every(b => JSON.stringify(b[f]) === JSON.stringify(bs[0][f]));
+  if (onlyValues && document.activeElement && $('propBody').contains(document.activeElement)) return;
+  if (onlyValues) { $('propBody').querySelectorAll('[data-f]').forEach(el => { const f = el.dataset.f; if (same(f) && el.tagName === 'INPUT') el.value = typeof bs[0][f] === 'number' ? r2(bs[0][f]) : bs[0][f]; }); return; }
+  $('propTitle').textContent = bs.length === 1 ? (bs[0].name || 'Modulo') : `${bs.length} moduli selezionati`;
+  const sys = same('sys') ? bs[0].sys : null;
+  let h = bs.length > 1 ? '<div class="multi">I campi con "vari" hanno valori diversi: se li compili, il valore va a tutti.</div>' : '';
+  h += '<div class="row">' + FIELDS.filter(([f]) => sys ? showField(f, sys) : !['ev', 'evDir', 'beamDir', 'sp'].includes(f)).map(([f, l, t]) => fieldHtml(f, l, t, bs[0][f], !same(f), sys)).join('</div><div class="row">') + '</div>';
+  const rs = ['back', 'left', 'right', 'front'], rl = { back: 'fondo', left: 'sinistra', right: 'destra', front: 'fronte' };
+  h += '<label style="margin-top:4px">Parapetti</label><div class="checks">' + rs.map(r => { const v = bs.map(b => !!(b.rails || {})[r]); const all = v.every(Boolean), none = v.every(x => !x); return `<label><input type="checkbox" data-r="${r}" ${all ? 'checked' : ''} ${!all && !none ? 'data-ind="1"' : ''}> ${rl[r]}</label>`; }).join('') + '</div>';
+  if (bs.length === 1) {
+    const b = bs[0];
+    h += `<div class="note">Ingombro ${LEN(BW(b))} × ${LEN(BD(b))} m · ${fm(BW(b) * BD(b), 1)} m²</div>`;
+    if (b.sys !== 'free' && b.sys !== 'fast') { const bad = [b.w, b.d].filter(v => !LEDGERS.includes(r2(v)) && !(b.sys === 'event')); if (bad.length) h += `<div class="warn" style="font-size:12px">Nessun corrente da ${bad.map(LEN).join(' / ')} m. Misure in magazzino: ${LEDGERS.filter(l => OWN[lk(l)] !== false).map(LEN).join(' · ')}.</div>`; }
+  }
+  $('propBody').innerHTML = h;
+  $('propBody').querySelectorAll('[data-ind]').forEach(c => c.indeterminate = true);
+  $('propBody').querySelectorAll('[data-f]').forEach(el => el.addEventListener('change', () => {
+    if (el.value === '') return;
+    if (el.value === 'altra') { const a = prompt('Misura in metri (es. 1,50)'); if (!a || !(num(a) > 0)) { refreshPanel(); return; } el.innerHTML += `<option value="${num(a)}">`; el.value = String(num(a)); }
+    const f = el.dataset.f, t = FIELDS.find(x => x[0] === f)[2];
+    const v = ['num', 'len'].includes(t) ? num(el.value) : t === 'int' ? Math.max(1, Math.round(num(el.value, 1))) : el.value;
+    bs.forEach(b => {
+      b[f] = v;
+      if (f === 'ev' || (f === 'sys' && v === 'event') || (f === 'evDir' && b.sys === 'event')) { const m = EV[b.ev]; [b.w, b.d] = b.evDir === 'x' ? [m.bx, m.by] : [m.by, m.bx]; }
+      if (f === 'sys' && v === 'fast') { b.w = 2; b.d = 2; }
+      if ((f === 'w' || f === 'd') && b.sys === 'event') { /* misura libera: viene segnalata nei messaggi */ }
+    });
+    commit(); refresh();
+  }));
+  $('propBody').querySelectorAll('[data-r]').forEach(el => el.addEventListener('change', () => { bs.forEach(b => { b.rails = { ...(b.rails || {}), [el.dataset.r]: el.checked }; }); commit(); refresh(); }));
+}
+
+// ================= CREA, DUPLICA, RUOTA, ELIMINA =================
+let draft = null;
+$('bNew').addEventListener('click', () => {
+  const last = S.blocks[S.blocks.length - 1];
+  draft = newBlock({ name: 'Modulo ' + (S.blocks.length + 1), sys: last ? last.sys : 'event', H: last ? last.H : 1.2 });
+  if (draft.sys === 'fast') { draft.w = 2; draft.d = 2; }
+  renderDraft(); $('dlg').showModal();
+});
+function renderDraft() {
+  const b = draft;
+  $('dlgBody').innerHTML = '<div class="row">' + FIELDS.filter(([f]) => !['x', 'y'].includes(f) && showField(f, b.sys)).map(([f, l, t]) => fieldHtml(f, l, t, b[f], false, b.sys)).join('</div><div class="row">') + '</div>'
+    + '<span class="note">Il modulo viene messo a destra di quelli che ci sono. Poi lo trascini dove vuoi.</span>';
+  $('dlgBody').querySelectorAll('[data-f]').forEach(el => el.addEventListener('change', () => {
+    if (el.value === 'altra') { const a = prompt('Misura in metri (es. 1,50)'); if (!a || !(num(a) > 0)) { renderDraft(); return; } el.innerHTML += `<option value="${num(a)}">`; el.value = String(num(a)); }
+    const f = el.dataset.f, t = FIELDS.find(x => x[0] === f)[2];
+    b[f] = t === 'num' || t === 'len' ? num(el.value) : t === 'int' ? Math.max(1, Math.round(num(el.value, 1))) : el.value;
+    if (f === 'ev' || f === 'evDir' || (f === 'sys' && b.sys === 'event')) { const m = EV[b.ev]; [b.w, b.d] = b.evDir === 'x' ? [m.bx, m.by] : [m.by, m.bx]; }
+    if (f === 'sys' && b.sys === 'fast') { b.w = 2; b.d = 2; }
+    if (f === 'sys' && b.sys === 'h20') { b.w = 2.57; b.d = 2.07; }
+    renderDraft();
+  }));
+}
+$('dlgCancel').addEventListener('click', () => $('dlg').close());
+$('dlgOk').addEventListener('click', () => {
+  const right = S.blocks.length ? Math.max(...S.blocks.map(b => b.x + BW(b))) : 0, top = S.blocks.length ? Math.min(...S.blocks.map(b => b.y)) : 0;
+  draft.x = r2(right + (S.blocks.length ? 1 : 0)); draft.y = r2(top);
+  S.blocks.push(draft); sel = new Set([draft.id]); $('dlg').close(); commit(); refresh(); fit();
+});
+$('bDup').addEventListener('click', () => {
+  if (!sel.size) return;
+  const bs = [...sel].map(blk), maxX = Math.max(...bs.map(b => b.x + BW(b))), minX = Math.min(...bs.map(b => b.x));
+  const copies = bs.map(b => ({ ...JSON.parse(JSON.stringify(b)), id: uid++, name: b.name ? b.name + ' (copia)' : '', x: r2(b.x + (maxX - minX) + 0.5) }));
+  S.blocks.push(...copies); sel = new Set(copies.map(c => c.id)); commit(); refresh();
+});
+function rotateBlocks(ids) {
+  const bs = ids.map(blk).filter(Boolean); if (!bs.length) return;
+  const x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y)), x1 = Math.max(...bs.map(b => b.x + BW(b))), y1 = Math.max(...bs.map(b => b.y + BD(b)));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  bs.forEach(b => {
+    // rotazione oraria di 90° attorno al centro del gruppo
+    const nx0 = cx - (b.y + BD(b) - cy), ny0 = cy + (b.x - cx);
+    [b.w, b.d, b.nx, b.ny] = [b.d, b.w, b.ny, b.nx];
+    b.x = nx0; b.y = ny0;
+    if (b.sys === 'event') b.evDir = b.evDir === 'x' ? 'y' : 'x';
+    if (b.sys === 'h20') b.beamDir = b.beamDir === 'x' ? 'y' : 'x';
+    const r = b.rails || {}; b.rails = { back: r.left, right: r.back, front: r.right, left: r.front };
+  });
+  // il gruppo resta con l'angolo in alto a sinistra dove era
+  const nx = Math.min(...bs.map(b => b.x)), ny = Math.min(...bs.map(b => b.y));
+  bs.forEach(b => { b.x = r2(b.x - nx + x0); b.y = r2(b.y - ny + y0); });
+}
+$('bRot').addEventListener('click', () => { rotateBlocks(sel.size ? [...sel] : S.blocks.map(b => b.id)); commit(); refresh(); fit(); });
+$('bRotAll').addEventListener('click', () => { rotateBlocks(S.blocks.map(b => b.id)); commit(); refresh(); fit(); });
+$('bDel').addEventListener('click', () => { if (!sel.size) return; S.blocks = S.blocks.filter(b => !sel.has(b.id)); sel.clear(); commit(); refresh(); });
+$('bClear').addEventListener('click', () => { if (!confirm('Iniziare un palco nuovo? Il progetto attuale si perde se non l\'hai salvato.')) return; S = { blocks: [] }; sel.clear(); commit(); refresh(); fit(); });
+$('bSave').addEventListener('click', () => saveJsonFile({ app: 'palchi', v: 2, S, G: getG() }, 'Palco.json'));
+$('bOpen').addEventListener('click', async () => {
+  const f = await pickFile('.json,application/json'); if (!f) return;
+  try { const d = JSON.parse(await f.text()); if (!d.S || !Array.isArray(d.S.blocks)) throw 0; S = d.S; if (d.G) setG(d.G); uid = Math.max(0, ...S.blocks.map(b => b.id)) + 1; sel.clear(); commit(); refresh(); fit(); }
+  catch (e) { alert('Questo file non è un progetto salvato da qui.'); }
+});
+$('bPrint').addEventListener('click', () => { fit(); try { $('planImg').src = cv.toDataURL('image/png'); } catch (e) {} setTimeout(() => print(), 100); });
+
+// ================= IMPOSTAZIONI GENERALI =================
+const GIDS = ['gQ', 'gSlX', 'gSlY', 'gSq', 'gDiag', 'gThkE', 'gThkH', 'gBeams', 'gBL', 'gBW', 'gBKg', 'gFD', 'gFL', 'gFC', 'gFLm', 'gFCm', 'gFShared', 'gFLegs', 'gThkF'];
+function getG() { const o = {}; GIDS.forEach(id => { const el = $(id); o[id] = el.type === 'checkbox' ? el.checked : el.value; }); return o; }
+function setG(o) { GIDS.forEach(id => { if (id in o) { const el = $(id); if (el.type === 'checkbox') el.checked = o[id]; else el.value = o[id]; } }); }
+setG(store.get('pal_g', {}));
+GIDS.forEach(id => $(id).addEventListener('change', () => { store.set('pal_g', getG()); compute(); }));
+const G = (id) => $(id).type === 'checkbox' ? $(id).checked : num($(id).value);
+
+// ================= CALCOLO =================
 function standFor(R) {
-  // R = estensione basetta + 0,24 (collare) + n·0,5
   for (const jack of [60, 80]) {
     const t = JACK[jack].travel;
-    for (let n = Math.floor((R - 0.24 - 0.05) / 0.5); n >= 0; n--) {
+    for (let n = Math.floor((R - 0.29) / 0.5); n >= 0; n--) {
       const e = R - 0.24 - n * 0.5;
       if (e >= 0.05 && e <= t) {
-        const need = n * 0.5;
-        const std = need === 0 ? 0 : Object.keys(STD).map(Number).sort((a, b) => a - b).find(l => l >= need - 1e-6) || 4.0;
-        const extra = need > 4 ? need - 4 : 0;
-        return { jack, ext: e, n, std, extra, ok: true };
+        const need = n * 0.5, lens = Object.keys(STD).map(Number).sort((a, b) => a - b);
+        const std = need === 0 ? 0 : lens.find(l => l >= need - 1e-6) || 4.0;
+        return { jack, ext: e, n, std, extra: Math.max(0, need - 4), ok: true };
       }
     }
   }
-  return { ok: false };
+  return { ok: false, n: 0 };
 }
-
+const key = (x, y) => Math.round(x * 100) + ',' + Math.round(y * 100);
+const lk = (L) => r2(L).toFixed(2);
+function lookup(T, L, perM) { const k = lk(L); return T[k] || [r2(L * perM), '—', true]; }
 let LAST = null;
-function calc() {
-  const sys = $('sys').value;
-  $('cardEvent').classList.toggle('hide', sys !== 'event'); $('cardH20').classList.toggle('hide', sys !== 'h20'); $('cardFast').classList.toggle('hide', sys !== 'fast');
-  document.querySelectorAll('.layher').forEach(e => e.classList.toggle('hide', sys === 'fast'));
-  const R = sys === 'fast' ? calcFast() : calcLayher(sys);
-  LAST = R;
-  renderKpi(R); renderMsgs(R); renderBom(R); renderJacks(R); renderLoads(R); drawPlan(R);
-}
-
-// ---------------- LAYHER ----------------
-function calcLayher(sys) {
-  const W = V('W'), D = V('D'), H = V('H'), q = V('q');
-  const msgs = [];
-  let bx, by, mod = null, thk;
-  if (sys === 'event') {
-    mod = EVMOD[$('evMod').value];
-    const alongX = $('evDir').value === 'x';
-    bx = fillBays(W, alongX ? mod.bx : mod.by, false); by = fillBays(D, alongX ? mod.by : mod.bx, false);
-    thk = V('evThk');
-    $('evNote').textContent = `Carico ammesso del modulo: ${fmtNum(mod.load, 1)} kN/m² (catalogo Layher Event).`;
-    if (q > mod.load) msgs.push(['err', `Il carico scelto (${fmtNum(q, 1)} kN/m²) supera quello del modulo ${$('evMod').value} (${fmtNum(mod.load, 1)} kN/m²). Usa EV 104, EV 100 o EV 86+.`]);
-  } else {
-    bx = fillBays(W, V('hLx'), true); by = fillBays(D, V('hLy'), true);
-    thk = V('hThk');
-  }
-  const xs = cum(bx), ys = cum(by), Wr = xs[xs.length - 1], Dr = ys[ys.length - 1];
-  if (Math.abs(Wr - W) > 0.05 || Math.abs(Dr - D) > 0.05) msgs.push(['warn', `Dimensioni reali della griglia: ${LEN(Wr)} × ${LEN(Dr)} m (richieste ${LEN(W)} × ${LEN(D)} m).`]);
-  const nx = bx.length, ny = by.length;
-  // punti, terreno e montanti
-  const slX = V('slX') / 100, slY = V('slY') / 100, pts = [];
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-    const g = (Wr ? xs[i] / Wr : 0) * slX + (Dr ? (Dr - ys[j]) / Dr : 0) * slY;   // y=0 è il fondo (in alto in pianta)
-    const Rn = H - thk - g;
-    const s = standFor(Rn);
-    pts.push({ i, j, x: xs[i], y: ys[j], g, Rn, ...s });
-    if (!s.ok) msgs.push(['err', `Punto ${i + 1}-${j + 1}: altezza non raggiungibile con basetta 60 o 80.`]);
-  }
-  // livelli di correnti: a terra, sotto il piano, intermedi ogni ≤ 2 m
-  const topN = Math.max(...pts.map(p => p.n || 0));
-  const span = topN * 0.5;
-  const levels = span <= 0.01 ? 1 : 2 + Math.max(0, Math.ceil(span / 2.0) - 1);
-  // correnti
-  const B = new Map();
-  const add = (key, name, size, qty, kg, code, color) => {
-    if (!qty) return;
-    const k = key + '|' + size; const o = B.get(k) || { name, size, qty: 0, kg, code, color, grp: key.split(':')[0] };
-    o.qty += qty; B.set(k, o);
-  };
-  const xRows = ny + 1, yRows = nx + 1;
-  const ledX = {}, ledY = {};
-  bx.forEach(L => ledX[L] = (ledX[L] || 0) + xRows); by.forEach(L => ledY[L] = (ledY[L] || 0) + yRows);
-  const topLevels = 1, otherLevels = levels - 1;
-  // livello superiore
-  if (sys === 'event') {
-    const alongX = $('evDir').value === 'x';
-    const trDir = alongX ? ledX : ledY, othDir = alongX ? ledY : ledX;
-    // traversi Event sulle file di montanti nella direzione del traverso, più le file intermedie tra le pedane (sono i loro appoggi)
-    for (const [L, c] of Object.entries(trDir)) add('2top:tr', 'Traverso Event (alluminio)', LEN(L), c, mod.trKg, mod.trCode, colOf(L));
-    for (const [L, c] of Object.entries(othDir)) add('2top:o', 'Corrente O LW (livello piano)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
-    const bays = nx * ny;
-    add('3deck:ev', 'Pedana Event T16', `${LEN(mod.deck[0])} × ${LEN(mod.deck[1])}`, bays * mod.per, mod.deckKg, mod.deckCode);
-    if (mod.support) add('3deck:sup', 'Supporto traverso EV 86+', '2,57', bays, 10, '5400.100');
-  } else {
-    const dirY = $('hDir').value === 'y';    // travi lungo y → appoggiate sui correnti lungo x
-    const carry = dirY ? ledX : ledY, oth = dirY ? ledY : ledX;
-    for (const [L, c] of Object.entries(carry)) add('2top:u', 'Corrente U rinforzato LW (appoggio travi)', LEN(L), c, (UREINF[L] || [15, '—'])[0], (UREINF[L] || [0, '—'])[1], colOf(L));
-    for (const [L, c] of Object.entries(oth)) add('2top:o', 'Corrente O LW (livello piano)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
-  }
-  // livelli inferiori
-  for (let l = 0; l < otherLevels; l++) {
-    for (const [L, c] of Object.entries(ledX)) add('1low:o', 'Corrente O LW (livelli inferiori)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
-    for (const [L, c] of Object.entries(ledY)) add('1low:o', 'Corrente O LW (livelli inferiori)', LEN(L), c, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
-  }
-  // montanti, collari, basette
-  pts.forEach(p => {
-    if (!p.ok) return;
-    add('0base:j', `Basetta ${p.jack}`, `corsa ${p.jack === 60 ? 41 : 55} cm`, 1, JACK[p.jack].kg, JACK[p.jack].code);
-    add('0base:c', 'Collare di base', '0,24', 1, COLLAR.kg, COLLAR.code);
-    if (p.std) add('0base:s', 'Montante LW con spinotto', LEN(p.std), 1, STD[p.std][0], STD[p.std][1]);
-    if (p.extra > 0) add('0base:s', 'Montante LW con spinotto', LEN(4.0), Math.ceil(p.extra / 4), STD[4.0][0], STD[4.0][1]);
-  });
-  // diagonali sul perimetro: per campata e per piano tra due livelli
-  const every = num($('diag').value, 2);
-  if (every > 0 && levels > 1) {
-    const storeys = levels - 1;
-    const sides = [...bx.map(L => L), ...bx.map(L => L), ...by.map(L => L), ...by.map(L => L)];
-    let k = 0;
-    const per = {};
-    for (const L of sides) { if (k % every === 0) per[L] = (per[L] || 0) + storeys; k++; }
-    for (const [L, c] of Object.entries(per)) add('4diag:d', 'Diagonale LW (h 2,00)', LEN(L), c, (DIAG[L] || [9, '—'])[0], (DIAG[L] || [0, '—'])[1], colOf(L));
-  }
-  // parapetti
-  const rail = $('rail').value;
-  const railSides = { none: [], back: ['back'], 3: ['back', 'left', 'right'], all: ['back', 'left', 'right', 'front'] }[rail];
-  const sideBays = { back: bx, front: bx, left: by, right: by };
-  let railPts = new Set();
-  railSides.forEach(s => {
-    sideBays[s].forEach(L => {
-      add('5rail:o', 'Corrente parapetto (0,5 e 1,0 m)', LEN(L), 2, (OLEDGER[L] || [7, '—'])[0], (OLEDGER[L] || [0, '—'])[1], colOf(L));
-      add('5rail:t', 'Fermapiede T18', LEN(L), 1, (TOE[L] || [4.4, '—'])[0], (TOE[L] || [0, '—'])[1], colOf(L));
-    });
-    pts.forEach(p => { if ((s === 'back' && p.j === 0) || (s === 'front' && p.j === ny) || (s === 'left' && p.i === 0) || (s === 'right' && p.i === nx)) railPts.add(p.i + ',' + p.j); });
-  });
-  if (railPts.size) add('5rail:s', 'Montante parapetto (sopra il piano)', '1,00', railPts.size, STD[1.0][0], STD[1.0][1]);
-  // travi e tavole
-  let beam = null;
-  if (sys === 'h20') {
-    const dirY = $('hDir').value === 'y', spans = dirY ? by : bx, across = dirY ? Wr : Dr;
-    const sp = Math.max(0.2, V('hSp'));
-    const perLine = Math.ceil(across / sp) + 1;
-    const avail = String($('hBeams').value).split(/[,; ]+/).map(num).filter(v => v > 0).sort((a, b) => a - b);
-    const spanCount = {};
-    spans.forEach(L => spanCount[L] = (spanCount[L] || 0) + 1);
-    let maxSpan = 0;
-    for (const [L, c] of Object.entries(spanCount)) {
-      const need = +L + 0.2, bl = avail.find(a => a >= need - 1e-6);
-      if (!bl) { msgs.push(['err', `Nessuna trave abbastanza lunga per la campata da ${LEN(L)} m (servono almeno ${LEN(need)} m con 10 cm di appoggio per lato).`]); continue; }
-      add('3deck:h', 'Trave H20 (gialla)', LEN(bl), c * perLine, r2(bl * H20.kgm), 'Doka H20');
-      maxSpan = Math.max(maxSpan, +L);
+function compute() {
+  const msgs = [], items = new Map();
+  const add = (grp, name, size, qty, kg, code, color) => { if (!qty) return; const k = grp + name + size; const o = items.get(k) || { grp, name, size, qty: 0, kg, code, color }; o.qty += qty; items.set(k, o); };
+  const q = G('gQ'), blocks = S.blocks;
+  if (!blocks.length) { LAST = null; $('kpi').innerHTML = ''; $('msgs').innerHTML = ''; $('bomRows').innerHTML = ''; $('jackRows').innerHTML = ''; $('loadRows').innerHTML = ''; return; }
+  const ov = overlaps(); if (ov.size) msgs.push(['err', `Ci sono moduli sovrapposti (in rosso): spostali.`]);
+  // terreno: dislivello sull'ingombro totale
+  const X0 = Math.min(...blocks.map(b => b.x)), Y0 = Math.min(...blocks.map(b => b.y)), X1 = Math.max(...blocks.map(b => b.x + BW(b))), Y1 = Math.max(...blocks.map(b => b.y + BD(b)));
+  const ground = (x, y) => (X1 > X0 ? (x - X0) / (X1 - X0) : 0) * G('gSlX') / 100 + (Y1 > Y0 ? (Y1 - y) / (Y1 - Y0) : 0) * G('gSlY') / 100;
+  // ---- celle Layher ----
+  const nodes = new Map(), edges = new Map(), cells = [];
+  const thkOf = (b) => b.sys === 'event' ? G('gThkE') : G('gThkH');
+  for (const b of blocks) {
+    if (b.sys !== 'event' && b.sys !== 'h20') continue;
+    if (b.sys === 'event') {
+      const m = EV[b.ev], ok = (Math.abs(b.w - (b.evDir === 'x' ? m.bx : m.by)) < EPS && Math.abs(b.d - (b.evDir === 'x' ? m.by : m.bx)) < EPS);
+      if (!ok) msgs.push(['warn', `«${b.name || 'modulo'}»: ${LEN(b.w)} × ${LEN(b.d)} non è la campata del modulo ${b.ev}: le pedane Event non si adattano.`]);
+      if (!['EV86', 'EV86P', 'EV86Q'].includes(b.ev)) msgs.push(['warn', `«${b.name || 'modulo'}»: in magazzino avete le pedane 0,86 × 2,07 e 0,86 × 2,57 (moduli EV 86 / EV 86Q), non quelle del modulo ${b.ev}.`]);
+      if (q > m.load) msgs.push(['err', `«${b.name || 'modulo'}»: carico ${fm(q, 1)} kN/m² oltre i ${fm(m.load, 1)} kN/m² del modulo ${b.ev}.`]);
+    } else {
+      [b.w, b.d].forEach(v => { if (!LEDGERS.includes(r2(v))) msgs.push(['warn', `«${b.name || 'modulo'}»: nessun corrente da ${LEN(v)} m.`]); });
     }
-    const bL = V('bL'), bW = V('bW');
-    const nb = Math.ceil(Wr / bL - 1e-6) * Math.ceil(Dr / bW - 1e-6);
-    add('3deck:b', 'Tavola / pannello', `${LEN(bL)} × ${LEN(bW)}`, nb, r2(bL * bW * V('bKg')), '—');
-    // verifica indicativa della trave più caricata
-    const g = (V('bKg') * 9.81 / 1000) + H20.kgm * 9.81 / 1000 / sp;   // kN/m² tavole + travi
-    const qline = (q + g) * sp, L = maxSpan;
-    if (L > 0) {
-      const M = qline * L * L / 8, Q = qline * L / 2, f = 5 * qline * L ** 4 / (384 * H20.EI) * 1000;
-      beam = { L, sp, qline, M, Q, f, lim: L * 1000 / 300 };
-      if (M > H20.M) msgs.push(['err', `Trave H20 su ${LEN(L)} m con interasse ${fm(sp)} m: momento ${fm(M)} kNm, oltre i ${H20.M} kNm ammessi. Riduci interasse o campata.`]);
-      if (beam.f > beam.lim) msgs.push(['warn', `Freccia della trave ${fm(beam.f, 1)} mm, oltre L/300 (${fm(beam.lim, 1)} mm): il piano sarà elastico.`]);
+    for (let j = 0; j < b.ny; j++) for (let i = 0; i < b.nx; i++) {
+      const x = r2(b.x + i * b.w), y = r2(b.y + j * b.d), x2 = r2(x + b.w), y2 = r2(y + b.d);
+      const c = { b, x, y, x2, y2, w: b.w, d: b.d }; cells.push(c);
+      for (const [px, py] of [[x, y], [x2, y], [x, y2], [x2, y2]]) {
+        const k = key(px, py); const n = nodes.get(k) || { x: px, y: py, Hs: [], area: 0, blocks: new Set(), thk: 0 };
+        n.Hs.push(b.H); n.area += b.w * b.d / 4; n.blocks.add(b); n.thk = Math.max(n.thk, thkOf(b)); nodes.set(k, n);
+      }
+      const E = [[x, y, x2, y, 'h', 'back'], [x, y2, x2, y2, 'h', 'front'], [x, y, x, y2, 'v', 'left'], [x2, y, x2, y2, 'v', 'right']];
+      for (const [ax, ay, bx, by, o, side] of E) {
+        const k = key(ax, ay) + '|' + key(bx, by); const e = edges.get(k) || { ax, ay, bx, by, o, L: o === 'h' ? b.w : b.d, cells: [], sides: [] };
+        e.cells.push(c); e.sides.push(side); edges.set(k, e);
+      }
     }
   }
-  // pesi e carichi
-  const items = [...B.values()].sort((a, b) => a.grp.localeCompare(b.grp) || a.name.localeCompare(b.name) || num(a.size) - num(b.size));
-  const totKg = items.reduce((s, o) => s + o.qty * o.kg, 0);
-  const area = Wr * Dr, gSelf = totKg * 9.81 / 1000 / area;
-  pts.forEach(p => {
-    const ax = ((p.i > 0 ? bx[p.i - 1] : 0) + (p.i < nx ? bx[p.i] : 0)) / 2, ay = ((p.j > 0 ? by[p.j - 1] : 0) + (p.j < ny ? by[p.j] : 0)) / 2;
-    p.area = ax * ay; p.load = p.area * (q + gSelf);
-  });
-  return { sys, W: Wr, D: Dr, H, q, bx, by, xs, ys, nx, ny, pts, levels, items, totKg, area, gSelf, msgs, beam, mod, thk };
+  const used = new Set(); for (const e of edges.values()) used.add(lk(e.L));
+  const missing = [...used].filter(k => OWN[k] === false || (!(k in OWN) && !LEDGERS.includes(Number(k))));
+  if (missing.length) msgs.push(['err', `Correnti da ${missing.map(k => k.replace('.', ',')).join(' / ')} m: non li avete in magazzino (scheda Colori).`]);
+  // dislivelli tra moduli collegati
+  for (const n of nodes.values()) { const mn = Math.min(...n.Hs), mx = Math.max(...n.Hs); if (mx - mn > 0.005) { msgs.push(['warn', `Moduli collegati con altezze diverse (${LEN(mn)} e ${LEN(mx)} m): serve un gradino o una struttura separata.`]); break; } }
+  // montanti e basette
+  let maxN = 0;
+  for (const n of nodes.values()) {
+    n.H = Math.max(...n.Hs); n.g = ground(n.x, n.y); n.R = n.H - n.thk - n.g; Object.assign(n, standFor(n.R));
+    if (!n.ok) msgs.push(['err', `Un appoggio a (${LEN(n.x)}; ${LEN(n.y)}) non arriva all'altezza con basetta 60 o 80.`]);
+    else {
+      add('0base', `Basetta ${n.jack}`, `corsa ${n.jack === 60 ? 41 : 55} cm`, 1, JACK[n.jack].kg, JACK[n.jack].code);
+      add('0base', 'Collare di base', '0,24', 1, COLLAR.kg, COLLAR.code);
+      if (n.std) add('0base', 'Montante LW con spinotto', HN(n.std), 1, STD[n.std][0], STD[n.std][1]);
+      if (n.extra) add('0base', 'Montante LW con spinotto', HN(4), Math.ceil(n.extra / 4), STD[4][0], STD[4][1]);
+      maxN = Math.max(maxN, n.n);
+    }
+  }
+  // livelli dei correnti per ogni lato: a terra + sotto il piano + intermedi (max 2 m)
+  const levelsAt = (e) => { const a = nodes.get(key(e.ax, e.ay)), b2 = nodes.get(key(e.bx, e.by)); const n = Math.max(a.n || 0, b2.n || 0); return n === 0 ? 1 : 2 + Math.max(0, Math.ceil(n * 0.5 / 2) - 1); };
+  let perim = 0, diagCount = 0; const diagMissing = new Set(); const every = G('gDiag'), railNodes = new Set();
+  for (const e of edges.values()) {
+    const lv = levelsAt(e), L = e.L;
+    // livello del piano
+    const isTr = e.cells.some(c => c.b.sys === 'event' && c.b.evDir === (e.o === 'h' ? 'x' : 'y'));
+    const isU = e.cells.some(c => c.b.sys === 'h20' && c.b.beamDir === (e.o === 'h' ? 'y' : 'x'));
+    if (isTr) { const m = EV[e.cells.find(c => c.b.sys === 'event').b.ev]; add('2top', 'Cavalla alluminio (traverso Event)', LEN(L), 1, m.trKg, m.trCode, colOf(L)); }
+    else if (isU) { const [kg, code, est] = lookup(UREINF, L, 6.2); add('2top', 'Corrente U rinforzato LW (appoggio travi)', LEN(L), 1, kg, code, colOf(L)); }
+    else if (lk(L) === '0.86') add('2top', 'Cavalla alluminio piccola', LEN(L), 1, 3, '—', colOf(L));
+    else { const [kg, code] = lookup(OLEDGER, L, 3.35); add('2top', 'Corrente O LW (livello piano)', LEN(L), 1, kg, code, colOf(L)); }
+    if (lv > 1) { const [kg, code] = lookup(OLEDGER, L, 3.35); add('1low', 'Corrente O LW (livelli inferiori)', LEN(L), lv - 1, kg, code, colOf(L)); }
+    // perimetro: diagonali e parapetti
+    if (e.cells.length === 1) {
+      if (every > 0 && lv > 1 && perim % every === 0) { const [kg, code] = lookup(DIAG, L, 3.6); add('4diag', 'Diagonale', DIAG_LEN[lk(L)] ? `${LEN(DIAG_LEN[lk(L)])} (campata ${LEN(L)} × 2,00)` : `campata ${LEN(L)} × 2,00`, lv - 1, kg, code, diagCol(L)); diagCount += lv - 1; if (OWN['D' + lk(L)] === false) diagMissing.add(lk(L)); }
+      perim++;
+      const c = e.cells[0], side = e.sides[0], b = c.b, r = b.rails || {};
+      const onBlockEdge = (side === 'back' && Math.abs(e.ay - b.y) < EPS) || (side === 'front' && Math.abs(e.ay - (b.y + BD(b))) < EPS) || (side === 'left' && Math.abs(e.ax - b.x) < EPS) || (side === 'right' && Math.abs(e.ax - (b.x + BW(b))) < EPS);
+      if (onBlockEdge && r[side]) {
+        const [kg, code] = lookup(OLEDGER, L, 3.35); add('5rail', 'Corrente parapetto (0,5 e 1,0 m)', LEN(L), 2, kg, code, colOf(L));
+        const [tk, tc] = lookup(TOE, L, 2.1); add('5rail', 'Fermapiede T18', LEN(L), 1, tk, tc, colOf(L));
+        railNodes.add(key(e.ax, e.ay)); railNodes.add(key(e.bx, e.by));
+      }
+    }
+  }
+  if (diagMissing.size) msgs.push(['warn', `Diagonali per campate da ${[...diagMissing].map(k => k.replace('.', ',')).join(' / ')} m: segnate come non in magazzino.`]);
+  // correnti di squadra: diagonale orizzontale in pianta che mette in squadra il modulo
+  { const sq = G('gSq');
+    if (sq > 0) for (const b of blocks) {
+      if (b.sys !== 'event' && b.sys !== 'h20') continue;
+      const n = sq === 2 ? b.nx * b.ny : 1, Ld = Math.hypot(b.w, b.d);
+      add('4diag', 'Corrente di squadra (diagonale orizzontale)', `campata ${LEN(b.w)} × ${LEN(b.d)} (≈ ${LEN(Ld)})`, n, r2(Ld * 4.2), '—');
+    } }
+  if (railNodes.size) add('5rail', 'Montante parapetto (sopra il piano)', HN(1), railNodes.size, STD[1][0], STD[1][1]);
+  // piano Event e H20
+  let beamWorst = null;
+  for (const b of blocks) {
+    if (b.sys === 'event') { const m = EV[b.ev]; add('3deck', 'Pedana Event T16', `${LEN(m.deck[0])} × ${LEN(m.deck[1])}`, b.nx * b.ny * m.per, m.deckKg, m.deckCode); if (m.support) add('3deck', 'Supporto traverso EV 86+', '2,57', b.nx * b.ny, 10, '5400.100'); }
+    if (b.sys === 'h20') {
+      const spanL = b.beamDir === 'y' ? b.d : b.w, across = b.beamDir === 'y' ? BW(b) : BD(b), rows = b.beamDir === 'y' ? b.ny : b.nx;
+      const sp = Math.max(0.2, b.sp), perLine = Math.ceil(across / sp) + 1;
+      const avail = String($('gBeams').value).split(/[,; ]+/).map(num).filter(v => v > 0).sort((a, c) => a - c);
+      const bl = avail.find(a => a >= spanL + 0.2 - 1e-6);
+      if (!bl) msgs.push(['err', `«${b.name || 'modulo'}»: nessuna trave lunga almeno ${LEN(spanL + 0.2)} m per la campata da ${LEN(spanL)} m.`]);
+      else add('3deck', 'Trave H20 (gialla)', LEN(bl), perLine * rows, r2(bl * H20.kgm), 'Doka H20');
+      const bL = G('gBL'), bW = G('gBW');
+      const hor = b.beamDir === 'y', LL = hor ? BW(b) : BD(b), LW = hor ? BD(b) : BW(b);
+      add('3deck', 'Tavola / pannello', `${LEN(bL)} × ${LEN(bW)}`, Math.ceil(LL / bL - 1e-6) * Math.ceil(LW / bW - 1e-6), r2(bL * bW * G('gBKg')), '—');
+      const gk = G('gBKg') * 9.81 / 1000 + H20.kgm * 9.81 / 1000 / sp, ql = (q + gk) * sp, L = spanL;
+      const M = ql * L * L / 8, Q = ql * L / 2, f = 5 * ql * L ** 4 / (384 * H20.EI) * 1000;
+      if (!beamWorst || M > beamWorst.M) beamWorst = { b, L, sp, ql, M, Q, f, lim: L * 1000 / 300 };
+    }
+  }
+  if (beamWorst) {
+    if (beamWorst.M > H20.M) msgs.push(['err', `Trave H20 su ${LEN(beamWorst.L)} m con interasse ${fm(beamWorst.sp)} m: ${fm(beamWorst.M)} kNm, oltre i ${H20.M} ammessi.`]);
+    if (beamWorst.f > beamWorst.lim) msgs.push(['warn', `Freccia della trave ${fm(beamWorst.f, 1)} mm, oltre L/300.`]);
+  }
+  // ---- Fast Stage ----
+  const fast = blocks.filter(b => b.sys === 'fast'), fastPts = [];
+  let fastLegs = 0, fastArea = 0;
+  if (fast.length) {
+    const lpm = Math.max(1, Math.round(G('gFLm'))), cpm = Math.max(0, Math.round(G('gFCm'))), shared = G('gFShared');
+    const avail = String($('gFLegs').value).split(/[,; ]+/).map(num).filter(v => v > 0).sort((a, c) => a - c);
+    const legNodes = new Map(), legEdges = new Set(); let cav = 0;
+    for (const b of fast) {
+      const decks = Math.round(b.w * b.d) * b.nx * b.ny; fastArea += BW(b) * BD(b);
+      if (Math.abs(b.w - Math.round(b.w)) > EPS || Math.abs(b.d - Math.round(b.d)) > EPS) msgs.push(['warn', `«${b.name || 'Fast Stage'}»: le pedane sono 1×1, il modulo ${LEN(b.w)} × ${LEN(b.d)} non è un numero intero di pedane.`]);
+      add('3deck', 'Pedana Fast Stage', '1 × 1', decks, G('gFD'), '—');
+      for (let j = 0; j < b.ny; j++) for (let i = 0; i < b.nx; i++) {
+        const x = r2(b.x + i * b.w), y = r2(b.y + j * b.d), x2 = r2(x + b.w), y2 = r2(y + b.d);
+        const corners = [[x, y], [x2, y], [x, y2], [x2, y2]];
+        if (shared) {
+          corners.forEach(([px, py]) => { const k = key(px, py); if (!legNodes.has(k)) legNodes.set(k, { x: px, y: py, b, area: 0 }); legNodes.get(k).area += b.w * b.d / 4; });
+          fastLegs += Math.max(0, lpm - 4);
+          [[x, y, x2, y], [x, y2, x2, y2], [x, y, x, y2], [x2, y, x2, y2]].forEach(([a, c, d, e2]) => legEdges.add(key(a, c) + '|' + key(d, e2)));
+        } else {
+          fastLegs += lpm; cav += cpm;
+          corners.forEach(([px, py]) => fastPts.push({ x: px, y: py, b, area: b.w * b.d / lpm }));
+        }
+      }
+    }
+    if (shared) { fastLegs += legNodes.size; cav = Math.round(legEdges.size * cpm / 4); fastPts.push(...legNodes.values()); }
+    for (const p of fastPts) {
+      const want = p.b.H - G('gThkF') - ground(p.x, p.y);
+      p.want = want; p.leg = avail.reduce((m, v) => Math.abs(v - want) < Math.abs(m - want) ? v : m, avail[0] || want); p.shim = (want - p.leg) * 100;
+    }
+    const byLeg = {}; fastPts.forEach(p => byLeg[p.leg] = (byLeg[p.leg] || 0) + 1);
+    const tot = Object.values(byLeg).reduce((a, c) => a + c, 0);
+    for (const [L, c] of Object.entries(byLeg)) add('6fast', 'Gamba Fast Stage', LEN(L), Math.round(c * fastLegs / Math.max(1, tot)), G('gFL'), '—');
+    add('6fast', 'Cavalla Fast Stage', '—', cav, G('gFC'), '—');
+    const mxs = Math.max(0, ...fastPts.map(p => Math.abs(p.shim)));
+    if (mxs > 2) msgs.push(['warn', `Fast Stage: alcune gambe restano fuori misura fino a ${fm(mxs, 0)} cm (vedi Altezze e basette).`]);
+  }
+  // ---- totali e carichi ----
+  const list = [...items.values()].sort((a, b) => a.grp.localeCompare(b.grp) || a.name.localeCompare(b.name) || num(a.size) - num(b.size));
+  const totKg = list.reduce((s, o) => s + o.qty * o.kg, 0);
+  const area = blocks.filter(b => b.sys !== 'free').reduce((s, b) => s + BW(b) * BD(b), 0) || 1;
+  const gSelf = totKg * 9.81 / 1000 / area;
+  for (const n of nodes.values()) n.load = n.area * (q + gSelf);
+  fastPts.forEach(p => p.load = p.area * (q + gSelf));
+  LAST = { list, totKg, area, gSelf, q, nodes: [...nodes.values()].sort((a, b) => a.y - b.y || a.x - b.x), fastPts, beamWorst, diagCount, msgs };
+  renderOut();
 }
 
-// ---------------- FAST STAGE ----------------
-function calcFast() {
-  const W = V('W'), D = V('D'), H = V('H'), q = V('q'), msgs = [];
-  const mx = Math.max(1, Math.round(W / 2)), my = Math.max(1, Math.round(D / 2));
-  const Wr = mx * 2, Dr = my * 2;
-  if (Wr !== W || Dr !== D) msgs.push(['warn', `Il Fast Stage va a moduli di 2 m: palco reale ${Wr} × ${Dr} m.`]);
-  const shared = $('fShared').checked, lpm = Math.max(1, Math.round(V('fLegsMod'))), cpm = Math.max(0, Math.round(V('fCavMod')));
-  const mods = mx * my;
-  let legs, cav;
-  if (shared) {
-    const per = Math.max(2, Math.round(Math.sqrt(lpm)));   // 4 → griglia 2×2 per modulo, 9 → 3×3
-    const sub = per - 1;
-    legs = (mx * sub + 1) * (my * sub + 1);
-    cav = Math.round(cpm / 4 * ((mx * sub) * (my * sub + 1) + (my * sub) * (mx * sub + 1)) / (sub * sub));
-  } else { legs = mods * lpm; cav = mods * cpm; }
-  const avail = String($('fLegs').value).split(/[,; ]+/).map(num).filter(v => v > 0).sort((a, b) => a - b);
-  const need = H - V('fThk');
-  let leg = avail.reduce((b, v) => Math.abs(v - need) < Math.abs(b - need) ? v : b, avail[0] || need);
-  const diff = (leg - need) * 100;
-  if (Math.abs(diff) > 1) msgs.push(['warn', `Con le gambe da ${LEN(leg)} m il piano viene a ${LEN(leg + V('fThk'))} m (${diff > 0 ? '+' : ''}${fm(diff, 0)} cm rispetto ai ${LEN(H)} m richiesti).`]);
-  // punti per il dislivello (griglia delle gambe condivise o angoli dei moduli)
-  const slX = V('slX') / 100, slY = V('slY') / 100, pts = [];
-  const step = 1;
-  for (let j = 0; j <= Dr; j += step) for (let i = 0; i <= Wr; i += step) {
-    if (lpm === 4 && (i % 2 || j % 2)) continue;
-    const g = (i / Wr) * slX + ((Dr - j) / Dr) * slY;
-    const want = H - V('fThk') - g;
-    const best = avail.reduce((b, v) => Math.abs(v - want) < Math.abs(b - want) ? v : b, avail[0] || want);
-    pts.push({ x: i, y: j, g, want, leg: best, shim: (want - best) * 100 });
-  }
-  const maxShim = Math.max(...pts.map(p => Math.abs(p.shim)));
-  if (maxShim > 3 && (V('slX') || V('slY'))) msgs.push(['warn', `Con il dislivello alcune gambe restano fuori misura fino a ${fm(maxShim, 0)} cm: servono spessori o gambe diverse (vedi Altezze).`]);
-  const items = [
-    { grp: '3deck', name: 'Pedana Fast Stage', size: '1 × 1', qty: Wr * Dr, kg: V('fDeck'), code: '—' },
-    { grp: '1low', name: 'Gamba', size: LEN(leg), qty: legs, kg: V('fLeg'), code: '—' },
-    { grp: '1low', name: 'Cavalla', size: '—', qty: cav, kg: V('fCav'), code: '—' },
-  ];
-  const rail = $('rail').value;
-  const per = { none: 0, back: Wr, 3: Wr + 2 * Dr, all: 2 * (Wr + Dr) }[rail];
-  if (per) items.push({ grp: '5rail', name: 'Parapetto (al metro lineare)', size: 'm', qty: per, kg: 0, code: '—' });
-  const totKg = items.reduce((s, o) => s + o.qty * o.kg, 0), area = Wr * Dr, gSelf = totKg * 9.81 / 1000 / area;
-  const legLoad = (q + gSelf) * area / legs;
-  return { sys: 'fast', W: Wr, D: Dr, H, q, mx, my, items, totKg, area, gSelf, msgs, legs, cav, leg, pts, legLoad, shared };
-}
-
-// ---------------- OUTPUT ----------------
-function renderKpi(R) {
-  const npts = R.sys === 'fast' ? R.legs : R.pts.length;
-  const maxLoad = R.sys === 'fast' ? R.legLoad : Math.max(...R.pts.map(p => p.load));
-  $('kpi').innerHTML = `<div><b>${LEN(R.W)} × ${LEN(R.D)} m</b><span>palco reale · ${fm(R.area, 1)} m²</span></div>
-    <div><b>${R.sys === 'fast' ? `${R.mx} × ${R.my}` : `${R.nx} × ${R.ny}`}</b><span>${R.sys === 'fast' ? 'moduli 2×2' : 'campate'}</span></div>
-    <div><b>${npts}</b><span>${R.sys === 'fast' ? 'gambe' : 'appoggi (basette)'}</span></div>
-    <div><b>${Math.round(R.totKg).toLocaleString('it')} kg</b><span>peso del materiale</span></div>
-    <div><b>${fm(maxLoad, 1)} kN</b><span>carico massimo per appoggio (${Math.round(maxLoad * 102)} kg circa)</span></div>`;
-}
-function renderMsgs(R) {
-  const m = [...new Map(R.msgs.map(x => [x[1], x])).values()];
-  $('msgs').innerHTML = m.map(([c, t]) => `<div class="${c}">${c === 'ok' ? '✓' : '⚠'} ${esc(t)}</div>`).join('');
-}
-const GRP = { '0base': 'Appoggi e montanti', '1low': R => R.sys === 'fast' ? 'Struttura' : 'Correnti dei livelli inferiori', '2top': 'Livello del piano', '3deck': 'Piano di calpestio', '4diag': 'Controventi', '5rail': 'Parapetti' };
-function renderBom(R) {
-  let last = '', html = '';
-  R.items.forEach(o => {
-    if (o.grp !== last) { last = o.grp; const g = GRP[o.grp]; html += `<tr class="grp"><td colspan="6">${typeof g === 'function' ? g(R) : g}</td></tr>`; }
-    html += `<tr><td>${o.color ? `<span class="sw" style="background:${o.color}"></span>` : ''}${esc(o.name)}</td><td>${esc(o.size)}</td><td class="n">${o.qty}</td><td class="n">${o.kg ? fm(o.kg) : '—'}</td><td class="n">${o.kg ? fm(o.qty * o.kg, 0) : '—'}</td><td class="mono">${esc(o.code)}</td></tr>`;
-  });
-  html += `<tr class="grp"><td colspan="4">Totale</td><td class="n">${Math.round(R.totKg).toLocaleString('it')}</td><td></td></tr>`;
-  $('bomRows').innerHTML = html;
-}
-function renderJacks(R) {
-  if (R.sys === 'fast') {
-    $('jackIntro').textContent = `Gamba scelta: ${LEN(R.leg)} m. "Fuori misura" è quanto manca (+) o avanza (−) in ogni punto per avere il piano in bolla: compensa con spessori o con un'altra gamba.`;
-    $('jackHead').innerHTML = '<tr><th>Punto (x, y m)</th><th style="text-align:right">Terreno (cm)</th><th style="text-align:right">Gamba ideale (m)</th><th>Gamba</th><th style="text-align:right">Fuori misura (cm)</th></tr>';
-    $('jackRows').innerHTML = R.pts.map(p => `<tr><td>${p.x}, ${p.y}</td><td class="n">${fm(p.g * 100, 0)}</td><td class="n">${fm(p.want)}</td><td>${LEN(p.leg)}</td><td class="n ${Math.abs(p.shim) > 2 ? 'warn' : ''}">${p.shim > 0 ? '+' : ''}${fm(p.shim, 0)}</td></tr>`).join('');
-    return;
-  }
-  const ext = R.pts.filter(p => p.ok).map(p => p.ext);
-  $('jackIntro').textContent = `Nodo superiore a ${LEN(R.H - R.thk)} m da terra (piano ${LEN(R.H)} m meno ${LEN(R.thk)} m di spessore). Estensione delle basette da ${fm(Math.min(...ext) * 100, 0)} a ${fm(Math.max(...ext) * 100, 0)} cm. ${R.levels} livelli di correnti. Punti numerati da sinistra a destra e dal fondo verso il pubblico.`;
-  $('jackHead').innerHTML = '<tr><th>Punto</th><th style="text-align:right">x, y (m)</th><th style="text-align:right">Terreno (cm)</th><th>Montante</th><th>Basetta</th><th style="text-align:right">Estensione (cm)</th></tr>';
-  $('jackRows').innerHTML = R.pts.map(p => `<tr><td>${p.i + 1}-${p.j + 1}</td><td class="n">${LEN(p.x)}, ${LEN(p.y)}</td><td class="n">${fm(p.g * 100, 0)}</td><td>${p.ok ? (p.std ? `<span class="sw" style="background:${colOf(p.std)}"></span>${LEN(p.std)} m` : 'solo collare') : '—'}</td><td>${p.ok ? p.jack : '—'}</td><td class="n ${!p.ok ? 'err' : p.ext > 0.35 ? 'warn' : ''}">${p.ok ? fm(p.ext * 100, 0) : 'fuori portata'}</td></tr>`).join('');
-}
-function renderLoads(R) {
-  const rows = [];
-  const kN = (x) => `${fm(x, 2)} kN (${Math.round(x * 102)} kg)`;
-  rows.push(['Carico di progetto', `${fm(R.q, 1)} kN/m²`, 'scelto in alto']);
-  rows.push(['Peso proprio del palco', `${fm(R.gSelf, 2)} kN/m²`, `${Math.round(R.totKg)} kg su ${fm(R.area, 1)} m²`]);
+const GRP = { '0base': 'Appoggi e montanti', '1low': 'Correnti dei livelli inferiori', '2top': 'Livello del piano', '3deck': 'Piano di calpestio', '4diag': 'Controventi', '5rail': 'Parapetti', '6fast': 'Struttura Fast Stage' };
+function renderOut() {
+  const R = LAST; if (!R) return;
+  const sup = [...R.nodes, ...R.fastPts], maxL = sup.length ? Math.max(...sup.map(p => p.load)) : 0;
+  $('kpi').innerHTML = `<div><b>${S.blocks.length}</b><span>moduli</span></div><div><b>${fm(R.area, 1)} m²</b><span>superficie</span></div>
+    <div><b>${R.nodes.length + R.fastPts.length}</b><span>appoggi</span></div><div><b>${Math.round(R.totKg).toLocaleString('it')} kg</b><span>peso del materiale</span></div>
+    <div><b>${fm(maxL, 1)} kN</b><span>appoggio più caricato (${Math.round(maxL * 102)} kg circa)</span></div>`;
+  const m = [...new Map(R.msgs.map(x => [x[1], x])).values()].slice(0, 12);
+  $('msgs').innerHTML = m.map(([c, t]) => `<div class="${c}">⚠ ${esc(t)}</div>`).join('');
+  let last = '', h = '';
+  R.list.forEach(o => { if (o.grp !== last) { last = o.grp; h += `<tr class="grp"><td colspan="6">${GRP[o.grp]}</td></tr>`; } h += `<tr><td>${o.color ? `<span class="sw" style="background:${o.color}"></span>` : ''}${esc(o.name)}</td><td>${esc(o.size)}</td><td class="n">${o.qty}</td><td class="n">${o.kg ? fm(o.kg) : '—'}</td><td class="n">${o.kg ? fm(o.qty * o.kg, 0) : '—'}</td><td class="mono">${esc(o.code)}</td></tr>`; });
+  $('bomRows').innerHTML = h + `<tr class="grp"><td colspan="4">Totale</td><td class="n">${Math.round(R.totKg).toLocaleString('it')}</td><td></td></tr>`;
+  // basette
+  $('jackIntro').textContent = 'Un appoggio per riga, dal fondo verso il pubblico e da sinistra a destra. Coordinate in metri dalla pianta.';
+  $('jackHead').innerHTML = '<tr><th>Modulo</th><th style="text-align:right">x; y (m)</th><th style="text-align:right">Piano (m)</th><th style="text-align:right">Terreno (cm)</th><th>Montante / gamba</th><th>Basetta</th><th style="text-align:right">Estensione / fuori misura (cm)</th></tr>';
+  $('jackRows').innerHTML = R.nodes.map(n => `<tr><td>${esc([...n.blocks].map(b => b.name || SYS[b.sys]).join(', '))}</td><td class="n">${LEN(n.x)}; ${LEN(n.y)}</td><td class="n">${LEN(n.H)}</td><td class="n">${fm(n.g * 100, 0)}</td><td>${n.ok ? (n.std ? `${HN(n.std)}` : 'solo collare') : '—'}</td><td>${n.ok ? n.jack : '—'}</td><td class="n ${!n.ok ? 'err' : n.ext > 0.35 ? 'warn' : ''}">${n.ok ? fm(n.ext * 100, 0) : 'fuori portata'}</td></tr>`).join('')
+    + R.fastPts.map(p => `<tr><td>${esc(p.b.name || 'Fast Stage')}</td><td class="n">${LEN(p.x)}; ${LEN(p.y)}</td><td class="n">${LEN(p.b.H)}</td><td class="n">—</td><td>gamba ${LEN(p.leg)} m</td><td>—</td><td class="n ${Math.abs(p.shim) > 2 ? 'warn' : ''}">${p.shim > 0 ? '+' : ''}${fm(p.shim, 0)}</td></tr>`).join('');
+  // carichi
+  const kN = (x) => `${fm(x, 2)} kN (${Math.round(x * 102)} kg)`, rows = [];
+  rows.push(['Carico di progetto', `${fm(R.q, 1)} kN/m²`, '']);
+  rows.push(['Peso proprio medio', `${fm(R.gSelf, 2)} kN/m²`, `${Math.round(R.totKg)} kg su ${fm(R.area, 1)} m²`]);
   rows.push(['Carico totale sul terreno', kN((R.q + R.gSelf) * R.area), 'palco pieno']);
-  if (R.sys === 'fast') {
-    rows.push(['Carico medio per gamba', kN(R.legLoad), `${R.legs} gambe${R.shared ? ' condivise' : ''}`]);
-  } else {
-    const inner = R.pts.filter(p => p.i > 0 && p.i < R.nx && p.j > 0 && p.j < R.ny), edge = R.pts.filter(p => (p.i === 0 || p.i === R.nx) !== (p.j === 0 || p.j === R.ny)), corner = R.pts.filter(p => (p.i === 0 || p.i === R.nx) && (p.j === 0 || p.j === R.ny));
-    const mx = (a) => a.length ? Math.max(...a.map(p => p.load)) : 0;
-    if (inner.length) rows.push(['Appoggio interno (massimo)', kN(mx(inner)), `area di influenza fino a ${fm(Math.max(...inner.map(p => p.area)), 2)} m²`]);
-    if (edge.length) rows.push(['Appoggio di bordo (massimo)', kN(mx(edge)), '']);
-    rows.push(['Appoggio d\'angolo', kN(mx(corner)), '']);
-    rows.push(['Pressione sotto una basetta 15×15 cm', `${fm(mx(R.pts) / 0.0225 / 1000, 2)} N/mm²`, 'senza tavola di ripartizione: su terreno morbido servono tavole o piastre']);
-    if (R.mod) rows.push(['Carico ammesso pedana Event', `${fm(R.mod.load, 1)} kN/m²`, R.q > R.mod.load ? '<span class="err">superato</span>' : '<span class="ok">ok</span>']);
-    if (R.beam) {
-      const b = R.beam;
-      rows.push(['Trave H20: carico lineare', `${fm(b.qline, 2)} kN/m`, `interasse ${fm(b.sp)} m, campata ${LEN(b.L)} m`]);
-      rows.push(['Trave H20: momento', `${fm(b.M, 2)} kNm`, `${Math.round(b.M / H20.M * 100)}% di ${H20.M} kNm ${b.M > H20.M ? '<span class="err">oltre</span>' : '<span class="ok">ok</span>'}`]);
-      rows.push(['Trave H20: taglio', `${fm(b.Q, 2)} kN`, `${Math.round(b.Q / H20.Q * 100)}% di ${H20.Q} kN ${b.Q > H20.Q ? '<span class="err">oltre</span>' : '<span class="ok">ok</span>'}`]);
-      rows.push(['Trave H20: freccia', `${fm(b.f, 1)} mm`, `limite L/300 = ${fm(b.lim, 1)} mm ${b.f > b.lim ? '<span class="warn">oltre</span>' : '<span class="ok">ok</span>'}`]);
-    }
+  if (R.nodes.length) {
+    const mx = Math.max(...R.nodes.map(n => n.load));
+    rows.push(['Appoggio Layher più caricato', kN(mx), `area di influenza ${fm(Math.max(...R.nodes.map(n => n.area)), 2)} m²`]);
+    rows.push(['Pressione sotto una basetta 15×15 cm', `${fm(mx / 0.0225 / 1000, 2)} N/mm²`, 'su terreno morbido servono tavole o piastre di ripartizione']);
+  }
+  if (R.fastPts.length) rows.push(['Gamba Fast Stage più caricata', kN(Math.max(...R.fastPts.map(p => p.load))), '']);
+  if (R.beamWorst) {
+    const b = R.beamWorst;
+    rows.push(['Trave H20 più sollecitata', `${LEN(b.L)} m · interasse ${fm(b.sp)} m`, esc(b.b.name || '')]);
+    rows.push(['· momento', `${fm(b.M)} kNm`, `${Math.round(b.M / H20.M * 100)}% di ${H20.M} kNm ${b.M > H20.M ? '<span class="err">oltre</span>' : '<span class="ok">ok</span>'}`]);
+    rows.push(['· taglio', `${fm(b.Q)} kN`, `${Math.round(b.Q / H20.Q * 100)}% di ${H20.Q} kN ${b.Q > H20.Q ? '<span class="err">oltre</span>' : '<span class="ok">ok</span>'}`]);
+    rows.push(['· freccia', `${fm(b.f, 1)} mm`, `limite L/300 = ${fm(b.lim, 1)} mm ${b.f > b.lim ? '<span class="warn">oltre</span>' : '<span class="ok">ok</span>'}`]);
   }
   $('loadRows').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="note">${r[2]}</td></tr>`).join('');
 }
+$('bomCsv').addEventListener('click', () => { const R = LAST; if (!R) return; downloadBlob(new Blob([toCsv([['Componente', 'Misura', 'Quantita', 'Peso cad. kg', 'Peso tot. kg', 'Codice'], ...R.list.map(o => [o.name, o.size, o.qty, o.kg ? fm(o.kg) : '', o.kg ? fm(o.qty * o.kg, 0) : '', o.code]), [], ['Totale', '', '', '', Math.round(R.totKg), '']])], { type: 'text/csv' }), 'Distinta_palco.csv'); });
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b)); ['bom', 'jack', 'load', 'set'].forEach(t => $('p_' + t).classList.toggle('hide', t !== b.dataset.t)); });
 
-// ---------------- PIANTA ----------------
-function drawPlan(R) {
-  const c = $('plan'), dpr = devicePixelRatio || 1, cssW = c.clientWidth || 700, pad = 44;
-  const s = (cssW - pad * 2) / R.W, cssH = Math.min(R.D * s + pad * 2 + 20, 1400), sc = Math.min(s, (cssH - pad * 2 - 20) / R.D) * dpr;
-  c.style.height = cssH + 'px'; c.width = cssW * dpr; c.height = cssH * dpr;
-  const g = c.getContext('2d'), ox = pad * dpr, oy = pad * dpr, X = (x) => ox + x * sc, Y = (y) => oy + y * sc;
-  g.clearRect(0, 0, c.width, c.height);
-  g.font = `${11 * dpr}px system-ui`; g.fillStyle = '#9a9ea6';
-  g.fillText('FONDO', X(R.W / 2) - 18 * dpr, oy - 26 * dpr); g.fillText('PUBBLICO', X(R.W / 2) - 26 * dpr, Y(R.D) + 34 * dpr);
-  const showDeck = $('showDeck').checked;
-  if (R.sys === 'fast') {
-    for (let j = 0; j < R.D; j++) for (let i = 0; i < R.W; i++) { g.fillStyle = (i + j) % 2 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.16)'; g.fillRect(X(i) + 1, Y(j) + 1, sc - 2, sc - 2); }
-    g.strokeStyle = '#3fb6a8'; g.lineWidth = 2 * dpr;
-    for (let j = 0; j < R.my; j++) for (let i = 0; i < R.mx; i++) g.strokeRect(X(i * 2), Y(j * 2), 2 * sc, 2 * sc);
-    g.fillStyle = '#e8e9eb'; R.pts.forEach(p => { g.beginPath(); g.arc(X(p.x), Y(p.y), 3.5 * dpr, 0, 7); g.fill(); });
-  } else {
-    // piano
-    if (showDeck) {
-      if (R.sys === 'event') {
-        const alongX = $('evDir').value === 'x', d = R.mod.deck;
-        g.fillStyle = 'rgba(255,255,255,.07)'; g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1 * dpr;
-        for (let j = 0; j < R.ny; j++) for (let i = 0; i < R.nx; i++) {
-          for (let k = 0; k < R.mod.per; k++) {
-            const w = alongX ? d[0] : R.bx[i], h = alongX ? R.by[j] : d[0];
-            const x = alongX ? R.xs[i] + k * d[0] : R.xs[i], y = alongX ? R.ys[j] : R.ys[j] + k * d[0];
-            g.fillRect(X(x) + 2, Y(y) + 2, w * sc - 4, h * sc - 4); g.strokeRect(X(x) + 2, Y(y) + 2, w * sc - 4, h * sc - 4);
-          }
-        }
-      } else {
-        const dirY = $('hDir').value === 'y', sp = Math.max(0.2, V('hSp'));
-        g.strokeStyle = 'rgba(230,200,60,.75)'; g.lineWidth = 3 * dpr;
-        const across = dirY ? R.W : R.D;
-        for (let t = 0; t <= across + 1e-6; t += across / Math.ceil(across / sp)) {
-          g.beginPath();
-          if (dirY) { g.moveTo(X(t), Y(0)); g.lineTo(X(t), Y(R.D)); } else { g.moveTo(X(0), Y(t)); g.lineTo(X(R.W), Y(t)); }
-          g.stroke();
-        }
-      }
-    }
-    // correnti colorati
-    g.lineWidth = 4 * dpr;
-    R.ys.forEach(y => R.bx.forEach((L, i) => { g.strokeStyle = colOf(L); g.beginPath(); g.moveTo(X(R.xs[i]) + 5 * dpr, Y(y)); g.lineTo(X(R.xs[i + 1]) - 5 * dpr, Y(y)); g.stroke(); }));
-    R.xs.forEach(x => R.by.forEach((L, j) => { g.strokeStyle = colOf(L); g.beginPath(); g.moveTo(X(x), Y(R.ys[j]) + 5 * dpr); g.lineTo(X(x), Y(R.ys[j + 1]) - 5 * dpr); g.stroke(); }));
-    // montanti
-    R.pts.forEach(p => { g.fillStyle = p.ok ? '#e8e9eb' : '#e06a5f'; g.beginPath(); g.arc(X(p.x), Y(p.y), 4.5 * dpr, 0, 7); g.fill(); });
-    // quote
-    g.fillStyle = '#cfd3da'; g.font = `${11 * dpr}px ui-monospace, monospace`; g.textAlign = 'center';
-    R.bx.forEach((L, i) => g.fillText(LEN(L), X((R.xs[i] + R.xs[i + 1]) / 2), oy - 8 * dpr));
-    g.textAlign = 'right'; R.by.forEach((L, j) => g.fillText(LEN(L), ox - 8 * dpr, Y((R.ys[j] + R.ys[j + 1]) / 2) + 4 * dpr)); g.textAlign = 'left';
-  }
-  g.strokeStyle = '#e8e9eb'; g.lineWidth = 1.5 * dpr; g.strokeRect(X(0), Y(0), R.W * sc, R.D * sc);
-  g.fillStyle = '#9a9ea6'; g.font = `${12 * dpr}px system-ui`;
-  g.fillText(`${LEN(R.W)} × ${LEN(R.D)} m · piano a ${LEN(R.H)} m`, ox, Y(R.D) + 18 * dpr);
-  try { $('planImg').src = c.toDataURL('image/png'); } catch (e) {}
-}
-$('showDeck').addEventListener('change', () => drawPlan(LAST));
-addEventListener('resize', () => LAST && drawPlan(LAST));
-
-// ---------------- SCHEDE, STAMPA, CSV ----------------
-$('tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
-  ['plan', 'bom', 'jack', 'load', 'set'].forEach(t => $('p_' + t).classList.toggle('hide', t !== b.dataset.t));
-  if (b.dataset.t === 'plan') drawPlan(LAST);
-});
-$('prPlan').addEventListener('click', () => print());
-$('prBom').addEventListener('click', () => print());
-$('bomCsv').addEventListener('click', () => {
-  const R = LAST, rows = [['Componente', 'Misura', 'Quantita', 'Peso cad. kg', 'Peso tot. kg', 'Codice'], ...R.items.map(o => [o.name, o.size, o.qty, o.kg ? fm(o.kg) : '', o.kg ? fm(o.qty * o.kg, 0) : '', o.code]), [], ['Totale', '', '', '', Math.round(R.totKg), '']];
-  downloadBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), `Distinta_palco_${LEN(R.W)}x${LEN(R.D)}.csv`);
-});
-
-renderColors(); calc();
+function refresh() { refreshPanel(); draw(); compute(); }
+renderColors(); resize(); fit(); refreshPanel(); compute();
 </script>
 </body>
 </html>

@@ -287,6 +287,24 @@ function parseCsv(text) {
 }
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// Ridisegna una tabella senza perdere il campo in cui l'utente ha appena cliccato.
+// (Il ridisegno avviene quando si esce da un campo: senza questo, il clic sul campo successivo andava perso.)
+function keepFocus(fn) {
+  setTimeout(() => {
+    const a = document.activeElement; let key = null;
+    if (a && a.dataset && a.dataset.k) {
+      const tr = a.closest('tr'), tb = tr && tr.parentElement;
+      if (tb && tb.id) key = { tb: tb.id, i: [...tb.children].indexOf(tr), k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd };
+    }
+    fn();
+    if (key) {
+      const tr = document.getElementById(key.tb) && document.getElementById(key.tb).children[key.i];
+      const el = tr && tr.querySelector(`[data-k="${key.k}"]`);
+      if (el && el !== document.activeElement) { el.focus(); try { if (key.s != null) el.setSelectionRange(key.s, key.e); } catch (e) {} }
+    }
+  });
+}
+
 const N = (id, d = 0) => { const v = parseInt($(id).value, 10); return Number.isFinite(v) ? v : d; };
 const zero = () => $('numMode').value === '0';
 const pa = (u) => zero() ? u : u - 1;                       // Port-Address Art-Net dal numero console

@@ -342,14 +342,28 @@ const lenName = (L) => `${LEN(L)} m${COL_NAME[lk(L)] ? ' · ' + COL_NAME[lk(L)] 
 function lenOpts(cur, withNone) { return (withNone ? `<option value="0" ${!cur ? 'selected' : ''}>nessuna</option>` : '') + (LEDGERS.includes(r2(cur)) || !cur ? '' : `<option value="${cur}" selected>${LEN(cur)} m · fuori misura</option>`) + LEDGERS.map(L => `<option value="${L}" ${r2(cur) === L ? 'selected' : ''}>${COL_DOT(colOf(L))} ${lenName(L)}${OWN[lk(L)] === false ? ' · non in magazzino' : ''}</option>`).join(''); }
 
 // =============== stato ===============
-const newMod = (o) => Object.assign({ id: 0, x: 0, z: 0, cols: [2.07], rows: [2.57], base: 0, H: 1.2, top: 'event', dir: 'x', diag: 2, sq: 2, rails: { back: true, left: true, right: true, front: false } }, o);
-const DEF_STATE = () => ({ v: 'layher3d-1', nid: 2, mods: [newMod({ id: 1, cols: [2.07, 2.07, 2.07], rows: [2.57, 2.57] })], items: [], q: 5, seq: [0.86, 1.09, 2.07, 2.57], snap: 'seq' });
-let S = Object.assign(DEF_STATE(), store.get('layher3d_state', {}));
+const newMod = (o) => Object.assign({ id: 0, x: 0, z: 0, cols: [2.07], rows: [2.57], base: 0, H: 1.0, top: 'none', dir: 'x', diag: 2, sq: 2, rails: { back: false, left: false, right: false, front: false } }, o);
+const DEF_STATE = () => ({ v: 'layher3d-2', nid: 3, mods: [newMod({ id: 1, cols: [2.07, 2.07, 2.07], rows: [2.57, 2.57], H: 1.0 })],
+  items: [{ id: 2, t: 'floor', kind: 'event', dir: 'x', x0: 0, z0: 0, x1: 6.21, z1: 5.14, y: 1.0, rails: { back: true, left: true, right: true, front: false } }], q: 5, seq: [0.86, 1.09, 2.07, 2.57], snap: 'seq' });
+// progetti vecchi: il piano era una proprietà del modulo; ora le tavole sono un oggetto a parte e il modulo è solo struttura
+function migrate(o) {
+  o.items = o.items || []; o.nid = o.nid || 1; const nid = () => { o.nid = Math.max(o.nid, ...o.mods.map(m => m.id + 1), ...o.items.map(i => i.id + 1)); return o.nid++; };
+  o.mods.forEach(m => {
+    const x1 = r2(m.x + sum(m.cols)), z1 = r2(m.z + sum(m.rows));
+    if (m.top && m.top !== 'none') { const T = r2(m.H - TOPS[m.top].thk), id = nid(); o.items.push({ id, t: 'floor', kind: m.top, dir: m.dir || 'x', x0: m.x, z0: m.z, x1, z1, y: T, rails: m.rails || {}, railType: m.railType }); m.H = T; m.top = 'none';
+      o.items.forEach(i => { if ((i.t === 'stair' || i.t === 'bracket') && i.mod === m.id && !i.floor) i.floor = id; }); }
+    if (m.midTop && m.midTop !== 'none' && m.midH) { o.items.push({ id: nid(), t: 'floor', kind: m.midTop, dir: m.midDir || m.dir || 'x', x0: m.x, z0: m.z, x1, z1, y: r2(m.midH - TOPS[m.midTop].thk), rails: {} }); }
+    delete m.midTop; delete m.midH; m.rails = { back: false, left: false, right: false, front: false };
+  });
+  o.items.forEach(i => { if (i.t === 'beam' && !i.dir) i.dir = (i.axis === 'x' ? '+x' : '+z'); });
+  o.v = 'layher3d-2'; return o;
+}
+let S = migrate(Object.assign(DEF_STATE(), store.get('layher3d_state', {})));
 const clean = () => JSON.stringify(S, (k, v) => k.startsWith('_') ? undefined : v);
 let hist = [clean()], hpos = 0;
 function commit() { const j = clean(); if (j === hist[hpos]) return; hist = hist.slice(0, hpos + 1); hist.push(j); if (hist.length > 150) hist.shift(); hpos = hist.length - 1; store.set('layher3d_state', JSON.parse(j)); syncUndo(); }
 function syncUndo() { $('bUndo').disabled = hpos <= 0; $('bRedo').disabled = hpos >= hist.length - 1; }
-function restore(j) { S = JSON.parse(j); store.set('layher3d_state', S); if (selO && !getObj(selO)) selO = null; rebuild(); }
+function restore(j) { S = migrate(JSON.parse(j)); store.set('layher3d_state', S); if (selO && !getObj(selO)) selO = null; rebuild(); }
 $('bUndo').onclick = () => { if (hpos > 0) restore(hist[--hpos]); syncUndo(); };
 $('bRedo').onclick = () => { if (hpos < hist.length - 1) restore(hist[++hpos]); syncUndo(); };
 let selO = null; // { k: 'mod'|'item', id }
@@ -371,24 +385,25 @@ function standFor(R) {
 }
 function edgesOf(arr, o) { const e = [o]; arr.forEach(v => e.push(r2(e[e.length - 1] + v))); return e; }
 function geo(m) {
-  const xs = edgesOf(m.cols, m.x), zs = edgesOf(m.rows, m.z), nc = m.cols.length, nr = m.rows.length, thk = TOPS[m.top].thk;
-  let T = r2(m.H - thk), st = null, levels, yB, Tm = null;
-  const split = (a, b) => { const out = [r2(a)]; let y = a; while (y + 2 < b - 0.01) { y = r2(y + 2); out.push(y); } if (b > out[out.length - 1] + 0.01) out.push(r2(b)); return out; }; // livelli ogni 2 m dal basso, il resto in cima
-  if (!m.base && m.midTop && m.midTop !== 'none' && m.midH > 0.4 && m.midH < m.H - 0.5) { // muro con il piano del palco dentro: comanda il piano
-    Tm = r2(m.midH - TOPS[m.midTop].thk); st = standFor(Tm); yB = r2(st.ext + 0.24);
-    T = r2(yB + Math.max(1, Math.round((T - yB) / 0.5)) * 0.5); if (T < Tm + 0.5) T = r2(Tm + 0.5);
-    levels = [...new Set([...(Tm - yB > 0.01 ? split(yB, Tm) : [Tm]), ...split(Tm, T)])].sort((a, b) => a - b);
-  } else if (!m.base) {
-    st = standFor(T); yB = r2(st.ext + 0.24);
-    levels = [T]; if (st.ok && st.n > 0) levels = split(yB, T);
-  } else {
-    yB = m.base; const n = Math.max(1, Math.round((T - yB) / 0.5)); T = r2(yB + n * 0.5);
-    levels = split(yB, T);
-  }
-  const Hs = r2(T + thk), floors = [];
-  if (m.top !== 'none') floors.push({ top: m.top, T, H: Hs, dir: m.dir });
-  if (Tm != null) floors.push({ top: m.midTop, T: Tm, H: r2(m.midH), dir: m.midDir || m.dir, mid: true });
-  return { m, xs, zs, nc, nr, T, Hs, st, yB, levels, floors, Tm, W: r2(sum(m.cols)), D: r2(sum(m.rows)), x0: xs[0], x1: xs[nc], z0: zs[0], z1: zs[nr] };
+  const xs = edgesOf(m.cols, m.x), zs = edgesOf(m.rows, m.z), nc = m.cols.length, nr = m.rows.length;
+  let T = r2(m.H), st = null, levels, yB;
+  const split = (a, b) => { const out = [r2(a)]; let y = a; while (y + 2 < b - 0.01) { y = r2(y + 2); out.push(y); } if (b > out[out.length - 1] + 0.01) out.push(r2(b)); return out; }; // livelli ogni 2 m dal bicchiere, il resto in cima
+  if (!m.base) { st = standFor(T); yB = r2(st.ext + 0.24); levels = [T]; if (st.ok && st.n > 0) levels = split(yB, T); }
+  else { yB = m.base; const n = Math.max(1, Math.round((T - yB) / 0.5)); T = r2(yB + n * 0.5); levels = split(yB, T); }
+  return { m, xs, zs, nc, nr, T, Hs: T, st, yB, levels, floors: [], W: r2(sum(m.cols)), D: r2(sum(m.rows)), x0: xs[0], x1: xs[nc], z0: zs[0], z1: zs[nr] };
+}
+// moduli collegati: si toccano su un lato o stanno uno sopra l'altro
+function touching(a, b) { const A = GEO.get(a.id) || geo(a), B = GEO.get(b.id) || geo(b), ox = Math.min(A.x1, B.x1) - Math.max(A.x0, B.x0), oz = Math.min(A.z1, B.z1) - Math.max(A.z0, B.z0); return ox > -0.02 && oz > -0.02 && (ox > 0.02 || oz > 0.02); }
+function groupOf(m) { const out = [m], q = [m]; while (q.length) { const c = q.pop(); S.mods.forEach(o => { if (!out.includes(o) && touching(c, o)) { out.push(o); q.push(o); } }); } return out; }
+const inMods = (mods, x, z) => mods.some(o => { const g = GEO.get(o.id) || geo(o); return x > g.x0 - 0.02 && x < g.x1 + 0.02 && z > g.z0 - 0.02 && z < g.z1 + 0.02; });
+function shiftGroup(m, d) { // alza o abbassa tutta la struttura collegata, al centimetro
+  const grp = groupOf(m); grp.forEach(o => { o.H = r2(o.H + d); if (o.base) o.base = r2(o.base + d); });
+  S.items.forEach(i => { if (i.t === 'floor' && inMods(grp, (i.x0 + i.x1) / 2, (i.z0 + i.z1) / 2)) i.y = r2(i.y + d); if (i.t === 'piece' && inMods(grp, i.a[0], i.a[2])) { i.a = [i.a[0], r2(i.a[1] + d), i.a[2]]; i.b = [i.b[0], r2(i.b[1] + d), i.b[2]]; } });
+}
+function setModH(m, v) { // cima del modulo: se è collegato ad altri scatta di 50 cm (rosette allineate); le tavole in cima lo seguono
+  const old = m.H, grp = groupOf(m); let H = grp.length > 1 || m.base ? r2(old + Math.round((v - old) / 0.5) * 0.5) : r2(v); if (H < (m.base || 0) + 0.5) H = r2((m.base || 0) + 0.5);
+  const g = GEO.get(m.id) || geo(m); S.items.forEach(i => { if (i.t === 'floor' && Math.abs(i.y - g.T) < 0.01 && i.x0 >= g.x0 - 0.02 && i.x1 <= g.x1 + 0.02 && i.z0 >= g.z0 - 0.02 && i.z1 <= g.z1 + 0.02) i.y = r2(i.y + H - old); });
+  m.H = H;
 }
 function deckFit(w, d, dir) {
   const L = dir === 'x' ? w : d, A = dir === 'x' ? d : w;
@@ -462,7 +477,7 @@ const handles = [];
 });
 
 // =============== costruzione ===============
-let GEO = new Map(), BOMR = null, STEPS = [], LBLS = [], ROS = [];
+let FLG_ = new Map(), GEO = new Map(), BOMR = null, STEPS = [], LBLS = [], ROS = [];
 function rebuild() {
   GEO = new Map(); S.mods.forEach(m => GEO.set(m.id, geo(m)));
   // passi di montaggio
@@ -475,7 +490,7 @@ function rebuild() {
   // correnti sotto le putrelle: diventano greche doppie
   const grecaSet = new Set(), ekey = (a, b, y) => [KEY(...a), KEY(...b)].sort().join('|') + '@' + Math.round(y * 100);
   S.items.forEach(it => { if (it.t !== 'beam') return; const m = modById(it.mod), g = m && GEO.get(m.id); if (!g) return;
-    const ax = (it.axis || 'z') === 'z', v = r2((ax ? g.x0 : g.z0) + it.u), line = ax ? g.xs : g.zs, other = ax ? g.zs : g.xs, y = g.T;
+    const ax = (it.dir || '+z')[1] === 'z', v = r2((ax ? g.x0 : g.z0) + it.u), line = ax ? g.xs : g.zs, other = ax ? g.zs : g.xs, y = g.T;
     const on = line.findIndex(q => Math.abs(q - v) < 0.02);
     if (on >= 0) for (let j = 0; j < other.length - 1; j++) grecaSet.add(ax ? ekey([v, other[j]], [v, other[j + 1]], y) : ekey([other[j], v], [other[j + 1], v], y));
     else { const i = line.findIndex((q, k) => k < line.length - 1 && v > q && v < line[k + 1]); if (i >= 0) for (let j = 0; j < other.length; j++) grecaSet.add(ax ? ekey([line[i], other[j]], [line[i + 1], other[j]], y) : ekey([other[j], line[i]], [other[j], line[i + 1]], y)); }
@@ -506,123 +521,129 @@ function rebuild() {
     const [kg, code] = DIAG[lk(L)] || [r2(L * 3.6), '—']; add('3dia', 'Diagonale', DIAG_LEN[lk(L)] ? `${LEN(DIAG_LEN[lk(L)])} (campata ${LEN(L)} × 2,00)` : `campata ${LEN(L)} × 2,00`, 1, kg, code, diagCol(L), !DIAG[lk(L)]);
     if (OWN['D' + lk(L)] === false || (OWN['D' + lk(L)] === undefined && !DIAG_LEN[lk(L)])) used.add('D' + lk(L));
   };
-  // ---------- moduli ----------
+  // ---------- tavole (piani): oggetti a parte, appoggiati sulle rosette ----------
+  const FLG = new Map(); FLG_ = FLG; const roleMap = new Map(), ek = (a, b, y) => [KEY(...a), KEY(...b)].sort().join('|') + '@' + Math.round(y * 100);
+  const uniq = (arr) => arr.sort((a, b) => a - b).filter((v, k, A) => !k || v - A[k - 1] > 0.015);
+  S.items.filter(i => i.t === 'floor').forEach(fl => {
+    const y = fl.y, X = [fl.x0, fl.x1], Z = [fl.z0, fl.z1];
+    GEO.forEach(g => { if (g.x1 < fl.x0 + 0.02 || g.x0 > fl.x1 - 0.02 || g.z1 < fl.z0 + 0.02 || g.z0 > fl.z1 - 0.02 || y < (g.m.base || 0) - 0.01 || y > g.T + 0.01) return;
+      g.xs.forEach(v => { if (v > fl.x0 - 0.01 && v < fl.x1 + 0.01) X.push(r2(v)); }); g.zs.forEach(v => { if (v > fl.z0 - 0.01 && v < fl.z1 + 0.01) Z.push(r2(v)); }); });
+    const xs = uniq(X), zs = uniq(Z), nc = xs.length - 1, nr = zs.length - 1, cols = xs.slice(1).map((v, k) => r2(v - xs[k])), rows = zs.slice(1).map((v, k) => r2(v - zs[k]));
+    const thk = TOPS[fl.kind].thk, along = fl.dir || 'x';
+    const role = (o) => fl.kind === 'event' ? (o === along ? 'T' : 'CAV') : fl.kind === 'h20' ? (o === along ? 'U' : 'T') : fl.kind === 'steel' ? (o === along ? 'T' : 'U') : 'T';
+    const bayFit = []; for (let i = 0; i < nc; i++) { bayFit[i] = []; for (let j = 0; j < nr; j++) { const w = cols[i], d = rows[j]; let f = null, dd = along;
+      if (fl.kind === 'event') { f = deckFit(w, d, along); if (!f) { const o2 = along === 'x' ? 'z' : 'x'; f = deckFit(w, d, o2); if (f) dd = o2; } } bayFit[i][j] = { f, dir: dd }; } }
+    const bd = (i, j) => (i >= 0 && i < nc && j >= 0 && j < nr) ? bayFit[i][j] : null;
+    const roleAt = (o, i, j) => { if (fl.kind !== 'event') return role(o); const adj = o === 'x' ? [bd(i, j - 1), bd(i, j)] : [bd(i - 1, j), bd(i, j)]; return adj.some(b => b && b.f && b.dir !== o) ? 'CAV' : 'T'; };
+    const setR = (k, r) => { const o = roleMap.get(k); if (o === 'CAV' || o === 'U') return; roleMap.set(k, r); };
+    for (let j = 0; j <= nr; j++) for (let i = 0; i < nc; i++) setR(ek([xs[i], zs[j]], [xs[i + 1], zs[j]], y), roleAt('x', i, j));
+    for (let i = 0; i <= nc; i++) for (let j = 0; j < nr; j++) setR(ek([xs[i], zs[j]], [xs[i], zs[j + 1]], y), roleAt('z', i, j));
+    FLG.set(fl.id, { fl, y, T: y, Hs: r2(y + thk), xs, zs, nc, nr, cols, rows, x0: xs[0], x1: xs[nc], z0: zs[0], z1: zs[nr], rTop: r2(y + 1.0), rMid: r2(y + 0.5), bayFit, m: { cols, rows } });
+  });
+  const floorYsFor = (g) => [...FLG.values()].filter(f => f.y > g.yB + 0.01 && f.y < g.T - 0.01 && f.x1 > g.x0 + 0.02 && f.x0 < g.x1 - 0.02 && f.z1 > g.z0 + 0.02 && f.z0 < g.z1 - 0.02).map(f => f.y);
+  // ---------- moduli (solo struttura) ----------
   S.mods.forEach((m, mi) => {
-    const g = GEO.get(m.id), { xs, zs, nc, nr, T, levels } = g, H = g.Hs;
+    const g = GEO.get(m.id), { xs, zs, nc, nr, T } = g, H = T;
+    const levels = [...new Set([...g.levels, ...floorYsFor(g)])].sort((a, b) => a - b); g.allLevels = levels;
     if (!m.base && !g.st.ok) msgs.push(['err', `«${mName(m)}»: altezza ${LEN(m.H)} m troppo bassa per montanti e basette.`]);
-    const railSide = (i, j) => (m.rails.back && j === 0) || (m.rails.front && j === nr) || (m.rails.left && i === 0) || (m.rails.right && i === nc);
-    // parapetto agganciato alle rosette: quella in alto è la prima ad almeno 0,90 m dal piano, quella intermedia 0,50 m sotto
-    const rTop = r2(T + Math.ceil((H + 0.9 - T) / 0.5 - 1e-6) * 0.5), rMid = r2(rTop - 0.5); g.rTop = rTop; g.rMid = rMid;
-    for (let i = 0; i <= nc; i++) for (let j = 0; j <= nr; j++) node(xs[i], zs[j], g, railSide(i, j) ? rTop : T, railSide(i, j), m.top !== 'none');
-    // piani del modulo (in cima e/o intermedio): ruoli dei correnti e pedane per campata
-    const FL = g.floors.map(fl => {
-      const along = fl.dir, role = (o) => fl.top === 'event' ? (o === along ? 'T' : 'CAV') : fl.top === 'h20' ? (o === along ? 'U' : 'T') : fl.top === 'steel' ? (o === along ? 'T' : 'U') : 'T';
-      const bayFit = []; for (let i = 0; i < nc; i++) { bayFit[i] = []; for (let j = 0; j < nr; j++) { const w = m.cols[i], d = m.rows[j]; let f = null, dd = along;
-        if (fl.top === 'event') { f = deckFit(w, d, along); if (!f) { const o = along === 'x' ? 'z' : 'x'; f = deckFit(w, d, o); if (f) dd = o; } } bayFit[i][j] = { f, dir: dd }; } }
-      const bd = (i, j) => (i >= 0 && i < nc && j >= 0 && j < nr) ? bayFit[i][j] : null;
-      const roleAt = (o, i, j) => { if (fl.top !== 'event') return role(o); const adj = o === 'x' ? [bd(i, j - 1), bd(i, j)] : [bd(i - 1, j), bd(i, j)]; return adj.some(b => b && b.f && b.dir !== o) ? 'CAV' : 'T'; };
-      return { ...fl, bayFit, roleAt };
-    });
-    const flAt = (y) => FL.find(f => Math.abs(f.T - y) < 0.01);
+    for (let i = 0; i <= nc; i++) for (let j = 0; j <= nr; j++) node(xs[i], zs[j], g, T, false, false);
     levels.forEach((y, k) => {
-      const fl = flAt(y), top = k === levels.length - 1;
-      for (let j = 0; j <= nr; j++) for (let i = 0; i < nc; i++) ledger([xs[i], zs[j]], [xs[i + 1], zs[j]], y, m.cols[i], fl ? fl.roleAt('x', i, j) : top ? 'T' : 'O');
-      for (let i = 0; i <= nc; i++) for (let j = 0; j < nr; j++) ledger([xs[i], zs[j]], [xs[i], zs[j + 1]], y, m.rows[j], fl ? fl.roleAt('z', i, j) : top ? 'T' : 'O');
+      const top = k === levels.length - 1;
+      for (let j = 0; j <= nr; j++) for (let i = 0; i < nc; i++) { const a = [xs[i], zs[j]], b = [xs[i + 1], zs[j]]; ledger(a, b, y, m.cols[i], roleMap.get(ek(a, b, y)) || (top ? 'T' : 'O')); }
+      for (let i = 0; i <= nc; i++) for (let j = 0; j < nr; j++) { const a = [xs[i], zs[j]], b = [xs[i], zs[j + 1]]; ledger(a, b, y, m.rows[j], roleMap.get(ek(a, b, y)) || (top ? 'T' : 'O')); }
     });
-    // diagonale: colorata solo se è alta 2 m. Gap più bassi: si allunga a 2 m sulle rosette se non attraversa un piano, sotto 1 m niente diagonale
-    const floorYs = FL.map(f => f.T), crosses = (y0, y1) => floorYs.some(t => t > y0 + 0.01 && t < y1 - 0.01);
-    const topAt = (p) => { const n = nodes.get(KEY(...p)); return n ? n.hi : T; };
-    let lowSkip = 0, odd = 0;
-    const diag2 = (a, b, y0, y1, L, f) => {
-      const h = r2(y1 - y0);
-      if (Math.abs(h - 2) < 0.05) return diag(a, b, y0, y1, L, f);
-      if (h < 0.99) { lowSkip++; return; }
-      const y2 = r2(y0 + 2); if (y2 <= Math.min(topAt(a), topAt(b)) + 0.01 && !crosses(y0, y2)) return diag(a, b, y0, y2, L, f);
-      const y3 = r2(y1 - 2); if (y3 >= (g.yB ?? levels[0]) - 0.01 && !crosses(y3, y1)) return diag(a, b, y3, y1, L, f);
-      odd++; diag(a, b, y0, y1, L, f, h);
-    };    // diagonali sul perimetro del modulo
-    const per = []; for (let i = 0; i < nc; i++) per.push(['x', i, 0, 'back']); for (let j = 0; j < nr; j++) per.push(['z', nc, j, 'right']); for (let i = nc - 1; i >= 0; i--) per.push(['x', i, nr, 'front']); for (let j = nr - 1; j >= 0; j--) per.push(['z', 0, j, 'left']);
-    // passaggio nelle baie: le diagonali del primo livello si alzano (0,5 / 1 m) o si tolgono sui lati scelti
+    // diagonali: partono sempre dal bicchiere (o dalla base del modulo) e salgono di 2 m in 2 m; l'ultima scende per finire in cima
+    const y0b = g.yB, pairs = [];
+    for (let y = y0b; y + 2 <= T + 0.01; y = r2(y + 2)) pairs.push([r2(y), r2(y + 2)]);
+    const lastTop = pairs.length ? pairs[pairs.length - 1][1] : y0b; let lowSkip = 0, odd = 0;
+    if (T - lastTop > 0.49) { if (T - 2 >= y0b - 0.01) pairs.push([r2(T - 2), T]); else if (T - y0b >= 0.99) { pairs.push([y0b, T, 'odd']); } else lowSkip++; }
+    const mode = (o) => (m.dMode || {})[o] || 'zigzag', flip = (o) => !!(m.dFlip || {})[o];
+    const dirF = (o, idx, l, side) => { const md = mode(o); let f = md === 'spiral' ? (side === 'back' || side === 'right' ? 1 : side ? 0 : (idx + l) % 2) : md === 'same' ? 0 : md === 'alt' ? idx % 2 : (idx + l) % 2; return flip(o) ? 1 - f : f; }; // a rincorsa: salgono girando attorno, tutte nello stesso giro
+    const D2 = (a, b, y0, y1, L, f, isOdd) => { if (isOdd) { odd++; diag(a, b, y0, y1, L, f, r2(y1 - y0)); } else diag(a, b, y0, y1, L, f); };
+    const per = []; for (let i = 0; i < nc; i++) per.push(['x', i, 0, 'back', i]); for (let j = 0; j < nr; j++) per.push(['z', nc, j, 'right', j]); for (let i = nc - 1; i >= 0; i--) per.push(['x', i, nr, 'front', i]); for (let j = nr - 1; j >= 0; j--) per.push(['z', 0, j, 'left', j]);
     const pm = m.pass || '', ps = m.passSides || { back: true, left: true, right: true, front: true }; let passOff = 0, passDrop = 0;
-    if (m.diag > 0 && levels.length > 1) per.forEach(([o, i, j, side], k) => { if (k % m.diag) return; const a = [xs[i], zs[j]], b = o === 'x' ? [xs[i + 1], zs[j]] : [xs[i], zs[j + 1]], L = o === 'x' ? m.cols[i] : m.rows[j];
-      for (let l = 0; l < levels.length - 1; l++) {
-        let y0 = levels[l], y1 = levels[l + 1];
-        if (l === 0 && pm && ps[side]) { if (pm === 'off') { passDrop++; continue; } const off = pm === 'up1' ? 1.0 : 0.5; if (y1 + off > levels[levels.length - 1] + 0.01 && !S.mods.some(o2 => o2 !== m && o2.base && Math.abs(o2.base - T) < 0.05)) { passDrop++; continue; } y0 = r2(y0 + off); y1 = r2(y1 + off); passOff++; }
-        diag2(a, b, y0, y1, L, (k + l) % 2);
-      } });
-    if (pm && (passOff || passDrop)) msgs.push(['ok', `«${mName(m)}»: passaggio nelle baie, ${passOff ? `${passOff} diagonal${passOff > 1 ? 'i alzate' : 'e alzata'} di ${pm === 'up1' ? '1 m' : '50 cm'}` : ''}${passOff && passDrop ? ', ' : ''}${passDrop ? `${passDrop} tolt${passDrop > 1 ? 'e' : 'a'}` : ''}. Il modulo resta controventato dai livelli sopra: verificalo.`]);
-    // diagonali interne (muri e torri): sui telai trasversali interni; nel livello sopra un piano si tolgono per passare
-    const dIn = m.diagIn ?? (m.top === 'none' || g.Tm != null); let inSkip = 0;
-    if (dIn && levels.length > 1) {
-      const alongX = nc >= nr, nIn = alongX ? nc : nr;
+    if (m.diag > 0 && pairs.length) per.forEach(([o, i, j, side, idx], k) => { if (idx % m.diag) return; const a = [xs[i], zs[j]], b = o === 'x' ? [xs[i + 1], zs[j]] : [xs[i], zs[j + 1]], L = o === 'x' ? m.cols[i] : m.rows[j];
+      pairs.forEach(([y0, y1, isOdd], l) => {
+        if (l === 0 && pm && ps[side]) { if (pm === 'off') { passDrop++; return; } const off = pm === 'up1' ? 1.0 : 0.5; if (y1 + off > T + 0.01 && !S.mods.some(o2 => o2 !== m && o2.base && Math.abs(o2.base - T) < 0.05)) { passDrop++; return; } y0 = r2(y0 + off); y1 = r2(y1 + off); passOff++; }
+        D2(a, b, y0, y1, L, dirF(o, idx, l, side), isOdd);
+      }); });
+    if (pm && (passOff || passDrop)) msgs.push(['ok', `«${mName(m)}»: passaggio nelle baie, ${passOff ? `${passOff} diagonal${passOff > 1 ? 'i alzate' : 'e alzata'} di ${pm === 'up1' ? '1 m' : '50 cm'}` : ''}${passOff && passDrop ? ', ' : ''}${passDrop ? `${passDrop} tolt${passDrop > 1 ? 'e' : 'a'}` : ''}. Verifica che il modulo resti controventato.`]);
+    // diagonali interne (muri e torri): sui telai trasversali; non attraversano le tavole e non chiudono il passaggio sopra le tavole
+    const dIn = m.diagIn ?? (nc > 1 || nr > 1); let inSkip = 0;
+    if (dIn && pairs.length) {
+      const alongX = nc >= nr, nIn = alongX ? nc : nr, oo = alongX ? 'z' : 'x';
       for (let q = 1; q < nIn; q++) for (let r = 0; r < (alongX ? nr : nc); r++) {
         const a = alongX ? [xs[q], zs[r]] : [xs[r], zs[q]], b = alongX ? [xs[q], zs[r + 1]] : [xs[r + 1], zs[q]], L = alongX ? m.rows[r] : m.cols[r];
-        for (let l = 0; l < levels.length - 1; l++) { if (floorYs.some(t => Math.abs(t - levels[l]) < 0.01)) { inSkip++; continue; } diag2(a, b, levels[l], levels[l + 1], L, (q + l) % 2); }
+        pairs.forEach(([y0, y1, isOdd], l) => { const blk = [...FLG.values()].some(f => f.y >= y0 - 0.01 && f.y < y1 - 0.01 && Math.min(a[0], b[0]) >= f.x0 - 0.02 && Math.max(a[0], b[0]) <= f.x1 + 0.02 && Math.min(a[1], b[1]) >= f.z0 - 0.02 && Math.max(a[1], b[1]) <= f.z1 + 0.02);
+          if (blk) { inSkip++; return; } D2(a, b, y0, y1, L, dirF(oo, q, l), isOdd); });
       }
     }
-    if (lowSkip) msgs.push(['warn', `«${mName(m)}»: livelli troppo vicini (meno di 1 m) per le diagonali, ${lowSkip} non messe. Verifica la controventatura.`]);
-    if (odd) msgs.push(['warn', `«${mName(m)}»: ${odd} diagonal${odd > 1 ? 'i' : 'e'} su un'altezza diversa da 2 m (in grigio): da verificare in magazzino.`]);
-    if (inSkip && g.Tm != null) msgs.push(['ok', `«${mName(m)}»: diagonali interne tolte sopra il piano, per passare dal palco al muro.`]);
+    if (lowSkip) msgs.push(['warn', `«${mName(m)}»: tra il bicchiere e la cima c'è meno di 1 m: qui le diagonali da 2 m non ci stanno. Verifica la controventatura.`]);
+    if (odd) msgs.push(['warn', `«${mName(m)}»: ${odd} diagonal${odd > 1 ? 'i' : 'e'} più bass${odd > 1 ? 'e' : 'a'} di 2 m (in grigio): da verificare in magazzino.`]);
+    if (inSkip) msgs.push(['ok', `«${mName(m)}»: ${inSkip} diagonal${inSkip > 1 ? 'i interne tolte' : 'e interna tolta'} dove ci sono le tavole, per passare.`]);
     // correnti di squadra
     if (m.sq > 0) for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) {
       if (!(m.sq === 1 || (m.sq === 2 && (i + j) % 2 === 0) || (m.sq === 3 && (i === 0 || i === nc - 1) && (j === 0 || j === nr - 1)))) continue;
-      // se nella campata c'è una zavorra, la squadra sale al primo livello sopra la zavorra (o si toglie)
       const blk = S.items.filter(b => b.t === 'ballast' && b.x != null && b.x > xs[i] && b.x < xs[i + 1] && b.z > zs[j] && b.z < zs[j + 1]);
       let y = levels[0] + 0.03;
       if (blk.length) { const topB = Math.max(...blk.map(b => b.kind !== 'cls' ? 1.16 : Math.cbrt(b.kg / 2400))) + 0.05, up = levels.find(l => l > topB && l < levels[levels.length - 1] - 0.01); if (!up) { sqMoved.push([mName(m), 0]); continue; } y = up + 0.03; sqMoved.push([mName(m), up]); }
       const f = (i + j) % 2; tube([xs[i], y, zs[f ? j + 1 : j]], [xs[i + 1], y, zs[f ? j : j + 1]], 0.0242, '#9aa1ab');
       const a = m.cols[i], b = m.rows[j], Ld = Math.hypot(a, b); add('3dia', 'Corrente di squadra', `${LEN(Math.min(a, b))} × ${LEN(Math.max(a, b))} (≈ ${LEN(Ld)})`, 1, r2(Ld * 4.2), '—', null, 1);
     }
-    // piani
-    let bad = 0, worst = 0, turned = 0;
-    FL.forEach(fl => { const H = fl.H, T = fl.T, m2 = { top: fl.top, dir: fl.dir }, bayFit = fl.bayFit;
+    pickBox(g.x0, m.base || 0, g.z0, g.x1, T, g.z1, { k: 'mod', id: m.id });
+    if (selO && selO.k === 'mod' && selO.id === m.id) { const bx = new THREE.Box3(new THREE.Vector3(g.x0 - 0.03, m.base || 0, g.z0 - 0.03), new THREE.Vector3(g.x1 + 0.03, T + 0.03, g.z1 + 0.03)); overlay.add(new THREE.Box3Helper(bx, '#ff8a1f')); }
+    if (S.mods.length > 1) LBLS.push(['nm', esc(mName(m)), new THREE.Vector3((g.x0 + g.x1) / 2, T + 0.35, (g.z0 + g.z1) / 2), { k: 'mod', id: m.id }]);
+  });
+  // ---------- tavole: pedane, travi, ringhiere ----------
+  let flBad = 0, turned = 0;
+  FLG.forEach(fg => {
+    const fl = fg.fl, { xs, zs, nc, nr, cols, rows, y } = fg, T = y, H = fg.Hs, isSel = selO && selO.k === 'item' && selO.id === fl.id;
+    if (nc < 1 || nr < 1) return;
+    let worst = 0;
     for (let i = 0; i < nc; i++) for (let j = 0; j < nr; j++) {
-      const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1], w = m.cols[i], d = m.rows[j];
-      const along = fl.dir;
-      if (fl.top === 'event') {
-        const f = bayFit[i][j].f, along = bayFit[i][j].dir;
-        if (!f) { bad++; plane(x0, z0, x1, z1, H, badMat); continue; }
-        if (along !== fl.dir) turned++;
+      const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1], w = cols[i], d = rows[j], along0 = fl.dir || 'x';
+      if (fl.kind === 'event') {
+        const f = fg.bayFit[i][j].f, along = fg.bayFit[i][j].dir;
+        if (!f) { flBad++; plane(x0, z0, x1, z1, H, badMat); continue; }
+        if (along !== along0) turned++;
         add('4deck', 'Pedana Event T16', `${LEN(f.dw)} × ${LEN(f.L)}`, f.n, f.kg, f.code);
-        if (f.dw === 0.86 && m.top === 'event' && false) {}
         if (showDeck) for (let k = 0; k < f.n; k++) { const s = f.A / f.n; along === 'x' ? box(DECKP, (x0 + x1) / 2, H - 0.025, z0 + s * (k + 0.5), w - 0.012, 0.05, s - 0.012, '#4a3d33') : box(DECKP, x0 + s * (k + 0.5), H - 0.025, (z0 + z1) / 2, s - 0.012, 0.05, d - 0.012, '#4a3d33'); }
-      } else if (fl.top === 'h20') {
-        const span = along === 'x' ? d : w, wid = along === 'x' ? w : d, n = Math.max(1, Math.ceil(wid / H20.sp - 1e-6)); worst = Math.max(worst, span);
+      } else if (fl.kind === 'h20') {
+        const along = along0, span = along === 'x' ? d : w, wid = along === 'x' ? w : d, n = Math.max(1, Math.ceil(wid / H20.sp - 1e-6)); worst = Math.max(worst, span);
         const bl = H20.beams.find(b => b >= span + 0.15 - 1e-6) || span + 0.15;
         for (let k = 0; k <= n; k++) { if (k === 0 && (along === 'x' ? i : j) > 0) continue; add('4deck', 'Trave H20 (gialla)', LEN(bl), 1, r2(bl * H20.kgm), 'Doka H20'); if (showDeck) { const t = k / n; along === 'x' ? box(DECKP, x0 + t * w, T + 0.14, (z0 + z1) / 2, 0.08, 0.2, d, '#e8c21c') : box(DECKP, (x0 + x1) / 2, T + 0.14, z0 + t * d, w, 0.2, 0.08, '#e8c21c'); } }
         const nb = Math.ceil((along === 'x' ? d : w) / H20.board - 1e-6), bL = along === 'x' ? w : d; add('4deck', 'Tavola', `${LEN(bL)} × 0,50`, nb, r2(bL * 0.5 * H20.boardKgm2), '—', null, 1);
         if (showDeck) for (let k = 0; k < nb; k++) { const s = (along === 'x' ? d : w) / nb; along === 'x' ? box(DECKP, (x0 + x1) / 2, H - 0.014, z0 + s * (k + 0.5), w - 0.01, 0.027, s - 0.006, k % 2 ? '#c99a5c' : '#bf8f52') : box(DECKP, x0 + s * (k + 0.5), H - 0.014, (z0 + z1) / 2, s - 0.006, 0.027, d - 0.01, k % 2 ? '#c99a5c' : '#bf8f52'); }
-      } else if (fl.top === 'steel') {
-        const L = along === 'x' ? w : d, A = along === 'x' ? d : w, n = Math.max(1, Math.floor(A / STEELDECK.w + 0.2));
+      } else if (fl.kind === 'steel') {
+        const along = along0, L = along === 'x' ? w : d, A = along === 'x' ? d : w, n = Math.max(1, Math.floor(A / STEELDECK.w + 0.2));
         add('4deck', 'Pianale in acciaio U 0,32', LEN(L), n, r2(L * STEELDECK.kgm), '—', colOf(L), 1);
         if (showDeck) for (let k = 0; k < n; k++) { const s = A / n; along === 'x' ? box(DECKP, (x0 + x1) / 2, H - 0.02, z0 + s * (k + 0.5), w - 0.02, 0.04, s - 0.015, '#9aa3ad') : box(DECKP, x0 + s * (k + 0.5), H - 0.02, (z0 + z1) / 2, s - 0.015, 0.04, d - 0.02, '#9aa3ad'); }
       }
     }
-    });
-    if (turned) msgs.push(['ok', `«${mName(m)}»: ${turned} campat${turned > 1 ? 'e' : 'a'} con le pedane girate per coprirle (es. 0,86 × 2,57 in verticale, con le cavalle da 0,86).`]);
-    if (bad) msgs.push(['err', `«${mName(m)}»: ${bad} campat${bad > 1 ? 'e' : 'a'} in rosso, le pedane Event non le coprono (lato lungo 2,07 / 2,57 / 2,00, l'altro multiplo di 0,86 / 1,00 / 1,04).`]);
-    // parapetti
+    // i montanti che finiscono sotto le tavole non hanno il bozzo
+    xs.forEach(x => zs.forEach(z => { const n = nodes.get(KEY(x, z)); if (n && Math.abs(n.hi - y) < 0.01) n.deck = true; }));
+    // ringhiere alte 1 m: corrente (o ringhiera a misura) sulla rosetta 1 m sopra le tavole; quella in mezzo resta libera
+    const rTop = fg.rTop, rails = fl.rails || {};
+    const stairsOn = (side) => S.items.filter(it => it.t === 'stair' && it.floor === fl.id && it.side === side);
+    const stairSkip = (side, a, b) => stairsOn(side).some(st => { const [p, q] = sideLine(fg, side), ax = p[1] === q[1] ? 0 : 1, s0 = (ax ? p[1] : p[0]) + st.pos - st.w / 2, s1 = s0 + st.w, c0 = Math.min(a[ax], b[ax]), c1 = Math.max(a[ax], b[ax]); return c0 < s1 - 0.05 && c1 > s0 + 0.05; });
+    const contAt = (a, b, side) => { const o = OUT[side], mx = (a[0] + b[0]) / 2 + o[0] * 0.15, mz = (a[1] + b[1]) / 2 + o[1] * 0.15; return [...FLG.values()].some(f2 => f2 !== fg && Math.abs(f2.y - y) < 0.06 && mx > f2.x0 && mx < f2.x1 && mz > f2.z0 && mz < f2.z1); };
     const rail = (a, b, L, o) => {
-      if (m.railType === 'frame') { // ringhiera a misura agganciata come un corrente (due rosette per lato)
-        [rTop, rMid].forEach(y => tube([a[0], y, a[1]], [b[0], y, b[1]], 0.02, '#d6dbe1'));
-        const n = Math.max(2, Math.round(L / 0.12)); for (let k = 1; k < n; k++) { const t = k / n; tube([a[0] + (b[0] - a[0]) * t, rMid, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * t, rTop, a[1] + (b[1] - a[1]) * t], 0.008, '#d6dbe1'); }
-        add('5rail', 'Ringhiera a misura (attacco a rosetta)', LEN(L), 1, r2(L * 6), '—', colOf(L), 1);
-      } else { [rMid, rTop].forEach(y => tube([a[0], y, a[1]], [b[0], y, b[1]], 0.0242, colOf(L))); const [kg, code] = OLEDGER[lk(L)] || [r2(L * 3.35), '—']; add('5rail', 'Corrente come parapetto', LEN(L), 2, kg, code, colOf(L)); } o === 'x' ? box(BOX, (a[0] + b[0]) / 2, H + 0.075, a[1], L - 0.05, 0.15, 0.025, '#b98a4e') : box(BOX, a[0], H + 0.075, (a[1] + b[1]) / 2, 0.025, 0.15, L - 0.05, '#b98a4e');
-      const [tk, tc] = TOE[lk(L)] || [r2(L * 2.1), '—']; add('5rail', 'Fermapiede', LEN(L), 1, tk, tc); used.add(lk(L)); };
-    const stairOn = (side) => S.items.filter(it => it.t === 'stair' && it.mod === m.id && it.side === side);
-    let railSkip = (side, a, b) => stairOn(side).some(st => { const [p, q] = sideLine(g, side), ax = p[1] === q[1] ? 0 : 1, s0 = (ax ? p[1] : p[0]) + st.pos - st.w / 2, s1 = s0 + st.w, c0 = Math.min(a[ax], b[ax]), c1 = Math.max(a[ax], b[ax]); return c0 < s1 - 0.05 && c1 > s0 + 0.05; });
-    // nessuna ringhiera dove il piano continua in un altro modulo alla stessa quota
-    const contAt = (a, b, side) => { const o = OUT[side], mx = (a[0] + b[0]) / 2 + o[0] * 0.15, mz = (a[1] + b[1]) / 2 + o[1] * 0.15;
-      return S.mods.some(o2 => { if (o2 === m) return false; const h = GEO.get(o2.id); return h && mx > h.x0 && mx < h.x1 && mz > h.z0 && mz < h.z1 && h.floors.some(f => Math.abs(f.H - H) < 0.06); }); };
-    const railSkip0 = railSkip; railSkip = (side, a, b) => railSkip0(side, a, b) || contAt(a, b, side);
-    if (m.rails.back) for (let i = 0; i < nc; i++) { const a = [xs[i], zs[0]], b = [xs[i + 1], zs[0]]; if (!railSkip('back', a, b)) rail(a, b, m.cols[i], 'x'); }
-    if (m.rails.front) for (let i = 0; i < nc; i++) { const a = [xs[i], zs[nr]], b = [xs[i + 1], zs[nr]]; if (!railSkip('front', a, b)) rail(a, b, m.cols[i], 'x'); }
-    if (m.rails.left) for (let j = 0; j < nr; j++) { const a = [xs[0], zs[j]], b = [xs[0], zs[j + 1]]; if (!railSkip('left', a, b)) rail(a, b, m.rows[j], 'z'); }
-    if (m.rails.right) for (let j = 0; j < nr; j++) { const a = [xs[nc], zs[j]], b = [xs[nc], zs[j + 1]]; if (!railSkip('right', a, b)) rail(a, b, m.rows[j], 'z'); }
-    pickBox(g.x0, m.base || 0, g.z0, g.x1, Math.max(H, T), g.z1, { k: 'mod', id: m.id });
-    if (selO && selO.k === 'mod' && selO.id === m.id) { const bx = new THREE.Box3(new THREE.Vector3(g.x0 - 0.03, m.base || 0, g.z0 - 0.03), new THREE.Vector3(g.x1 + 0.03, Math.max(H, T) + 0.03, g.z1 + 0.03)); overlay.add(new THREE.Box3Helper(bx, '#ff8a1f')); }
-    if (S.mods.length > 1) LBLS.push(['nm', esc(mName(m)), new THREE.Vector3((g.x0 + g.x1) / 2, Math.max(H, T) + 0.35, (g.z0 + g.z1) / 2), { k: 'mod', id: m.id }]);
+      if (fl.railType === 'frame') { tube([a[0], rTop, a[1]], [b[0], rTop, b[1]], 0.02, '#d6dbe1'); tube([a[0], H + 0.1, a[1]], [b[0], H + 0.1, b[1]], 0.02, '#d6dbe1');
+        const n = Math.max(2, Math.round(L / 0.12)); for (let k = 1; k < n; k++) { const t = k / n; tube([a[0] + (b[0] - a[0]) * t, H + 0.1, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * t, rTop, a[1] + (b[1] - a[1]) * t], 0.008, '#d6dbe1'); }
+        add('5rail', 'Ringhiera a misura alta 1 m (attacco a rosetta)', LEN(L), 1, r2(L * 6), '—', colOf(L), 1);
+      } else { tube([a[0], rTop, a[1]], [b[0], rTop, b[1]], 0.0242, colOf(L)); const [kg, code] = OLEDGER[lk(L)] || [r2(L * 3.35), '—']; add('5rail', 'Corrente come ringhiera (rosetta a +1 m)', LEN(L), 1, kg, code, colOf(L)); }
+      o === 'x' ? box(BOX, (a[0] + b[0]) / 2, H + 0.075, a[1], L - 0.05, 0.15, 0.025, '#b98a4e') : box(BOX, a[0], H + 0.075, (a[1] + b[1]) / 2, 0.025, 0.15, L - 0.05, '#b98a4e');
+      const [tk, tc] = TOE[lk(L)] || [r2(L * 2.1), '—']; add('5rail', 'Fermapiede', LEN(L), 1, tk, tc); used.add(lk(L));
+      [a, b].forEach(p => { const n = nodes.get(KEY(p[0], p[1])); if (n && n.hi < rTop - 0.01) { n.hi = rTop; n.rail = true; n.deck = false; } else if (n && Math.abs(n.hi - rTop) < 0.01) n.rail = true; });
+    };
+    const sides = { back: [0, nc, (i) => [[xs[i], zs[0]], [xs[i + 1], zs[0]], cols[i], 'x']], front: [0, nc, (i) => [[xs[i], zs[nr]], [xs[i + 1], zs[nr]], cols[i], 'x']], left: [0, nr, (j) => [[xs[0], zs[j]], [xs[0], zs[j + 1]], rows[j], 'z']], right: [0, nr, (j) => [[xs[nc], zs[j]], [xs[nc], zs[j + 1]], rows[j], 'z']] };
+    Object.entries(sides).forEach(([side, [i0, i1, f]]) => { if (!rails[side]) return; for (let i = i0; i < i1; i++) { const [a, b, L, o] = f(i); if (!stairSkip(side, a, b) && !contAt(a, b, side)) rail(a, b, L, o); } });
+    pickBox(fg.x0, y - 0.05, fg.z0, fg.x1, H + 0.02, fg.z1, { k: 'item', id: fl.id });
+    if (isSel) overlay.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(fg.x0 - 0.04, y - 0.06, fg.z0 - 0.04), new THREE.Vector3(fg.x1 + 0.04, H + 0.04, fg.z1 + 0.04)), '#ff8a1f'));
+    if (!GEO.size || ![...GEO.values()].some(g => fg.x0 >= g.x0 - 0.02 && fg.x0 < g.x1 && fg.z0 >= g.z0 - 0.02 && fg.z0 < g.z1 && y <= g.T + 0.01 && y >= (g.m.base || 0) - 0.01)) msgs.push(['err', `Tavole a ${LEN(H)} m senza struttura sotto.`]);
   });
+  if (turned) msgs.push(['ok', `${turned} campat${turned > 1 ? 'e' : 'a'} con le pedane girate per coprirle (es. 0,86 × 2,57 in verticale, con le cavalle da 0,86).`]);
+  if (flBad) msgs.push(['err', `${flBad} campat${flBad > 1 ? 'e' : 'a'} in rosso: le pedane Event non le coprono (lato lungo 2,07 / 2,57 / 2,00, l'altro multiplo di 0,86 / 1,00 / 1,04).`]);
   sqMoved.forEach(([n, up]) => msgs.push(['ok', up ? `«${n}»: la zavorra occupa la campata, la corrente di squadra è salita a ${LEN(up)} m.` : `«${n}»: la zavorra occupa la campata, la corrente di squadra lì è stata tolta (nessun livello libero sopra).`]));
   if (grecaUsed.length) msgs.push(['ok', `Sotto le putrelle i correnti in cima sono diventati greche doppie (${grecaUsed.length}).`]);
   S.mods.forEach(m => { const g = GEO.get(m.id); if (S.items.some(i => i.t === 'beam' && i.mod === m.id) && g.T - (g.st ? g.st.ext + 0.24 : g.yB) < 0.49) msgs.push(['warn', `«${mName(m)}»: troppo basso per la greca sotto la putrella (serve una rosetta 50 cm sotto la cima).`]); });
@@ -659,8 +680,9 @@ function rebuild() {
   // ---------- oggetti ----------
   const loadsOnMods = [];
   S.items.forEach((it, ii) => {
-    if (it.t === 'piece') return;
-    const m = modById(it.mod), g = m && GEO.get(m.id); if (!g) return;
+    if (it.t === 'piece' || it.t === 'floor') return;
+    const fgI = (it.t === 'stair' || it.t === 'bracket') ? FLG.get(it.floor) : null;
+    const m = fgI ? fgI.m : modById(it.mod), g = fgI || (m && GEO.get(m.id)); if (!g) return;
     const ref = { k: 'item', id: it.id }, isSel = selO && selO.k === 'item' && selO.id === it.id;
     if (it.t === 'stair') {
       const H = g.Hs, n = Math.max(2, Math.ceil(H / 0.2 - 1e-6)), rise = H / n, going = 0.3, run = (n - 1) * going, [p, q] = sideLine(g, it.side), o = OUT[it.side], ax = p[1] === q[1] ? 0 : 1;
@@ -684,7 +706,7 @@ function rebuild() {
       lens.forEach((bl, k) => { const v0 = line[k], v1 = line[k + 1], n = Math.max(1, Math.floor(L / STEELDECK.w + 0.2)); add('6acc', 'Pianale in acciaio U 0,32 (su mensola)', LEN(bl), n, r2(bl * STEELDECK.kgm), '—', colOf(bl), 1);
         for (let s = 0; s < n; s++) { const d0 = L * (s + 0.5) / n; ax === 0 ? box(DECKP, (v0 + v1) / 2, g.Hs - 0.02, p[1] + o[1] * d0, bl - 0.02, 0.04, L / n - 0.015, '#9aa3ad') : box(DECKP, p[0] + o[0] * d0, g.Hs - 0.02, (v0 + v1) / 2, L / n - 0.015, 0.04, bl - 0.02, '#9aa3ad'); }
         // parapetto esterno
-        const a = ax === 0 ? [v0, p[1] + o[1] * L] : [p[0] + o[0] * L, v0], b = ax === 0 ? [v1, p[1] + o[1] * L] : [p[0] + o[0] * L, v1]; [g.rMid, g.rTop].forEach(y => tube([a[0], y, a[1]], [b[0], y, b[1]], 0.0242, colOf(bl))); add('6acc', 'Corrente parapetto (su mensola)', LEN(bl), 2, (OLEDGER[lk(bl)] || [r2(bl * 3.35)])[0], (OLEDGER[lk(bl)] || [0, '—'])[1], colOf(bl)); });
+        const a = ax === 0 ? [v0, p[1] + o[1] * L] : [p[0] + o[0] * L, v0], b = ax === 0 ? [v1, p[1] + o[1] * L] : [p[0] + o[0] * L, v1]; [g.rTop].forEach(y => tube([a[0], y, a[1]], [b[0], y, b[1]], 0.0242, colOf(bl))); add('6acc', 'Corrente ringhiera (su mensola)', LEN(bl), 1, (OLEDGER[lk(bl)] || [r2(bl * 3.35)])[0], (OLEDGER[lk(bl)] || [0, '—'])[1], colOf(bl)); });
       line.forEach(v => { const e = ax === 0 ? [v, p[1] + o[1] * L] : [p[0] + o[0] * L, v]; tube([e[0], g.T, e[1]], [e[0], g.rTop, e[1]], 0.0242, GALV); for (let y = g.T; y <= g.rTop + 0.01; y = r2(y + 0.5)) box(BOX, e[0], y, e[1], 0.12, 0.014, 0.12, '#aeb4bc'); const ph = stdStack(g.rTop - g.T)[0] || 1; add('6acc', 'Montante senza bozzo (parapetto mensola)', HN(ph), 1, r2(STD[ph][0] - 0.6), '—', null, 1); });
       const a = ax === 0 ? [g.x0, p[1]] : [p[0], g.z0], e = ax === 0 ? [g.x1, p[1] + o[1] * L] : [p[0] + o[0] * L, g.z1];
       pickBox(Math.min(a[0], e[0]), g.T - 0.8, Math.min(a[1], e[1]), Math.max(a[0], e[0]), g.Hs + 1, Math.max(a[1], e[1]), ref);
@@ -707,7 +729,7 @@ function rebuild() {
         nn.slice(0, 2).forEach(([x, z]) => { const yy = Math.min(hgt * 0.8, g.levels[0] + 0.02); tube([it.x + Math.sign(x - it.x) * lx / 2, hgt * 0.8, it.z + Math.sign(z - it.z) * lz / 2], [x, yy + 0.3, z], 0.012, '#ff8a1f'); });
       }
       add('6acc', ibc ? 'Cisternetta IBC 1000 L (acqua)' : 'Zavorra in cls', ibc ? `${it.kg} L` : `${it.kg} kg`, 1, it.kg + (ibc ? 60 : 0), '—', null, ibc ? 1 : 0);
-      add('6acc', 'Cinghia a cricchetto', 'zavorre', 2, 1.5, '—', null, 1);
+      add('6acc', 'Cinghia a cricchetto (zavorre)', '6 m', 2, 1.5, '—', null, 1);
       pickBox(it.x - lx / 2, 0, it.z - lz / 2, it.x + lx / 2, hgt, it.z + lz / 2, ref);
       if (isSel) overlay.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(it.x - lx / 2, 0, it.z - lz / 2), new THREE.Vector3(it.x + lx / 2, hgt, it.z + lz / 2)), '#ff8a1f'));
     }
@@ -728,7 +750,7 @@ function rebuild() {
       const bl = S.items.filter(b => b.t === 'ballast' && b.mod === m.id && b.x != null), ball = sum(bl.map(b => b.kg));
       B.Ms = sum(bl.map(b => { const sb = (b.x - S0[0]) * u[0] + (b.z - S0[1]) * u[1]; return Math.max(0, edge - sb) * (b.kg + (b.kind !== 'cls' ? 60 : 0)) * G_; }));
       B.backArm = Math.max(0.3, edge - (sup[0] + (sup[1] ?? edge)) / 2);
-      add('7hang', 'Cinghia a cricchetto', 'putrelle', 2, 1.5, '—', null, 1);
+      add('7hang', 'Cinghia a cricchetto (putrelle)', '12 m', 2, 2.5, '—', null, 1); add('7hang', 'Cinghia senza gancio (attorno alla greca)', '3 m', 2, 0.5, '—', null, 1);
       if (CUT === Infinity) [sup[0], sup[sup.length - 1]].forEach(sp => { const c = at(sp); [-1, 1].forEach(sd => tube([c[0] + u[1] * sd * 0.09, yc + hh / 2 + 0.01, c[1] - u[0] * sd * 0.09], [c[0] + u[1] * sd * 0.09, g.T - 0.06, c[1] - u[0] * sd * 0.09], 0.008, '#ff8a1f')); });
       const nBeams = Math.max(1, S.items.filter(b => b.t === 'beam' && b.mod === m.id).length);
       B.need = Math.max(0, (1.5 * Mo - 0) / Math.max(0.5, edge - back) / G_ / 1);
@@ -774,7 +796,7 @@ function rebuild() {
   });
   { const has = (p) => ROS.some(r => Math.abs(r[0] - p[0]) < 0.02 && Math.abs(r[2] - p[2]) < 0.02 && Math.abs(r[1] - p[1]) < 0.03); const loose = freeEnds.filter(p => !has(p)).length; if (loose) msgs.push(['warn', `${loose} pezz${loose > 1 ? 'i' : 'o'} liber${loose > 1 ? 'i' : 'o'} con l'estremità senza montante: aggiungi un montante (strumento Pezzo → Montante, tocca il terreno nel punto).`]); }
   // rosette selezionabili per lo strumento Pezzo
-  rosMesh.count = 0; if (tool === 'piece' && CUT === Infinity) { if (ROS.length > rosMesh.instanceMatrix.count) { scene.remove(rosMesh); rosMesh = makeRos(ROS.length * 2); } ROS.forEach((r, k) => { _m.compose(new THREE.Vector3(...r), _q.identity(), _s.set(0.055, 0.055, 0.055)); rosMesh.setMatrixAt(k, _m); }); rosMesh.count = ROS.length; rosMesh.instanceMatrix.needsUpdate = true; }
+  rosMesh.count = 0; if ((tool === 'piece' || tool === 'deck') && CUT === Infinity) { if (ROS.length > rosMesh.instanceMatrix.count) { scene.remove(rosMesh); rosMesh = makeRos(ROS.length * 2); } ROS.forEach((r, k) => { _m.compose(new THREE.Vector3(...r), _q.identity(), _s.set(0.055, 0.055, 0.055)); rosMesh.setMatrixAt(k, _m); }); rosMesh.count = ROS.length; rosMesh.instanceMatrix.needsUpdate = true; }
   drawGhost();
   // verifica ribaltamento per modulo
   const byMod = new Map(); loadsOnMods.forEach(o => { const a = byMod.get(o.m.id) || { m: o.m, Mo: 0, Ms: 0, arm: 9, ball: o.ball }; a.Mo += o.B.Mo; a.Ms = Math.max(a.Ms, o.B.Ms); a.arm = Math.min(a.arm, o.B.backArm); byMod.set(o.m.id, a); });
@@ -805,13 +827,20 @@ function drawGreca(a, b, L, two, col) {
 function stdStack(len) { const P = [4, 3, 2, 1.5, 1, 0.5], out = []; let rem = Math.ceil(len / 0.5 - 1e-6) * 0.5; while (rem > 1e-6) { const p = P.find(v => v <= rem + 1e-6) || 0.5; out.push(p); rem = r2(rem - p); } return out; }
 function segsOf(T, L) { if (T.steel) return [[r2(L), 1]]; const out = []; let rem = L; const segs = T.segs; if (T.flat) { const s = segs.find(v => v >= L - 0.01) ; if (s) return [[s, 1]]; } segs.forEach(sg => { const q = Math.floor(rem / sg + 1e-6); if (q) { out.push([sg, q]); rem = r2(rem - q * sg); } }); if (rem > 0.01) out.push([segs[segs.length - 1], 1]); return out; }
 function beamGeom(it, g) {
-  const T = BEAMT[it.kind] || BEAMT.ipe240, hh = T.truss || T.h, axis = it.axis || 'z';
-  const yTop = g.T + 0.03;
+  const T = BEAMT[it.kind] || BEAMT.ipe240, hh = T.truss || T.h, dir = it.dir || '+z', axis = dir[1], sg = dir[0] === '-' ? -1 : 1;
+  const yTop = g.T + 0.03, ovB = it.ovB || 0, ovF = it.ovF || 0;
   let S0, u, sup;
-  if (axis === 'z') { const x = r2(g.x0 + it.u); S0 = [x, g.z0 - (it.ovB || 0)]; u = [0, 1]; sup = g.zs.map(z => r2(z - S0[1])); if (!g.xs.some(v => Math.abs(v - x) < 0.02)) it._mid = true; else it._mid = false; }
-  else { const z = r2(g.z0 + it.u); S0 = [g.x0 - (it.ovB || 0), z]; u = [1, 0]; sup = g.xs.map(x => r2(x - S0[0])); }
-  const L = r2((axis === 'z' ? g.D : g.W) + (it.ovB || 0) + (it.ovF || 0));
+  if (axis === 'z') { const x = r2(g.x0 + it.u); S0 = [x, sg > 0 ? g.z0 - ovB : g.z1 + ovB]; u = [0, sg]; sup = g.zs.map(z => r2((z - S0[1]) * sg)).sort((a, b) => a - b); }
+  else { const z = r2(g.z0 + it.u); S0 = [sg > 0 ? g.x0 - ovB : g.x1 + ovB, z]; u = [sg, 0]; sup = g.xs.map(x => r2((x - S0[0]) * sg)).sort((a, b) => a - b); }
+  const L = r2((axis === 'z' ? g.D : g.W) + ovB + ovF);
   return { S0, u, L, yc: yTop + hh / 2, hh, T, sup, axis };
+}
+const BEAM_FRONT = { '+z': 'verso il fronte', '-z': 'verso il fondo', '+x': 'verso destra', '-x': 'verso sinistra' };
+function rotateBeam(it, cw) { // gira la putrella di 90° (vista dall'alto) tenendo i motori alla stessa distanza dalla punta
+  const order = ['+z', '-x', '-z', '+x'], m = modById(it.mod), g = GEO.get(m.id), B0 = it._B, k = order.indexOf(it.dir || '+z');
+  it.dir = order[(k + (cw ? 1 : 3)) % 4]; const ax = it.dir[1], lines = (ax === 'z' ? g.xs.map(x => x - g.x0) : g.zs.map(z => z - g.z0)), mid = (ax === 'z' ? g.W : g.D) / 2;
+  it.u = r2(lines.reduce((b, v) => Math.abs(v - mid) < Math.abs(b - mid) ? v : b, lines[0]));
+  const L = r2((ax === 'z' ? g.D : g.W) + (it.ovB || 0) + (it.ovF || 0)); (it.hoists || []).forEach(h => h.p = r2(Math.max(0, L - ((B0 ? B0.L : L) - h.p))));
 }
 function reactions(sup, loads) {
   const R = sup.map(() => 0);
@@ -882,7 +911,7 @@ function magnet(m, x, z) { // aggancia i bordi del modulo a quelli degli altri m
 const GRP = { '0base': 'Appoggi e montanti', '1led': 'Correnti', '2top': 'Livello del piano', '3dia': 'Controventi', '4deck': 'Piano di calpestio', '5rail': 'Parapetti', '6acc': 'Scale, mensole, zavorre', '7hang': 'Appendimento' };
 function renderBom(items, msgs, byMod) {
   let tot = 0, area = 0; items.forEach(o => tot += o.qty * o.kg);
-  GEO.forEach(g => { if (g.m.top !== 'none') area += g.W * g.D; });
+  S.items.forEach(i => { if (i.t === 'floor') area += (i.x1 - i.x0) * (i.z1 - i.z0); });
   const hang = sum(S.items.filter(i => i.t === 'beam').flatMap(b => (b.hoists || []).map(h => h.kg)));
   const Rmax = Math.max(0, ...S.items.filter(i => i.t === 'beam' && i._B && i._B.R).flatMap(b => b._B.R));
   if (!msgs.length) msgs.push(['ok', 'Tutto coperto e tutte le misure sono in magazzino.']);
@@ -912,23 +941,23 @@ function renderCatalog() {
   g('Sbalzi'); Object.entries(BRACKETS).forEach(([L, kg]) => row(`Mensola ${LEN(L)}`, '—', fm(kg, 1), 1));
   g('Parapetti'); row('Corrente come parapetto (O LW)', 'sulle rosette, come i correnti', '—'); row('Ringhiera a misura (attacco a rosetta)', 'per campata', '≈ 6/m', 1); row('Montante parapetto H1', '2617.100', '4,9'); Object.entries(TOE).forEach(([L, [kg, c]]) => row(`Fermapiede ${LEN(L)}`, c, fm(kg, 1))); row('Parapetto Event a telaio', '—', '—', 1);
   g('Scale'); row('Gradino grattugia', 'larghezze 0,64 · 1,00 · 1,09 · 2,07 · 2,57', '≈ 9/m', 1); row('Cosciale scala', 'a misura', '≈ 4,5/m', 1); row('Corrimano scala', 'a misura', '≈ 3,2/m', 1); row('Scala con pianerottolo / comfort', '—', '—', 1);
-  g('Appendimento e stabilità'); HOISTS.forEach(([c, kg]) => row(`Paranco ${c} kg`, '—', fm(kg, 0), 1)); row('Brago + grillo', 'per punto', '2,5', 1); row('Cisternetta IBC 1000 L (zavorra ad acqua)', '1,20 × 1,00 × 1,16 m', '≈ 60 + acqua', 1); row('Zavorra in cls', '250 · 500 · 1000 kg', '—'); row('Cinghia a cricchetto', 'per zavorre e putrelle', '≈ 1,5', 1); row('Ancoraggio a terra / picchetti', '—', '—', 1); row('Tubi e giunti', '—', '—', 1); row('Copertura Layher (Event Roof)', '—', '—', 1);
+  g('Appendimento e stabilità'); HOISTS.forEach(([c, kg]) => row(`Paranco ${c} kg`, '—', fm(kg, 0), 1)); row('Brago + grillo', 'per punto', '2,5', 1); row('Cisternetta IBC 1000 L (zavorra ad acqua)', '1,20 × 1,00 × 1,16 m', '≈ 60 + acqua', 1); row('Zavorra in cls', '250 · 500 · 1000 kg', '—'); row('Cinghia a cricchetto 6 m', '2 per zavorra', '≈ 1,5', 1); row('Cinghia a cricchetto 12 m', '2 per putrella', '≈ 2,5', 1); row('Cinghia senza gancio 3 m', '2 per putrella, attorno alla greca', '≈ 0,5', 1); row('Ancoraggio a terra / picchetti', '—', '—', 1); row('Tubi e giunti', '—', '—', 1); row('Copertura Layher (Event Roof)', '—', '—', 1);
   $('cat').innerHTML = R.join('');
 }
 
 // =============== proprietà e oggetti ===============
-const ITEMN = { stair: 'Scala', bracket: 'Mensola', beam: 'Putrella', ballast: 'Zavorra', piece: 'Pezzo' };
+const ITEMN = { floor: 'Tavole', stair: 'Scala', bracket: 'Mensola', beam: 'Putrella', ballast: 'Zavorra', piece: 'Pezzo' };
 const PKN = { spig: 'Bozzo sciolto', collar: 'Bicchiere', ledger: 'Corrente', diag: 'Diagonale', std: 'Montante', bracket: 'Mensola', sq: 'Corrente di squadra', greca2: 'Greca doppia', greca1: 'Greca singola' };
 function itemName(it) { const n = S.items.filter(i => i.t === it.t).indexOf(it) + 1; if (it.t === 'piece') return it.kind === 'spig' || it.kind === 'collar' ? PKN[it.kind] : PNAME(it); return it.t === 'beam' ? `${(BEAMT[it.kind] || {}).name || 'Putrella'} ${n}` : `${ITEMN[it.t]} ${n}`; }
 function renderOutliner() {
-  const ch = S.mods.map(m => ['mod', m.id, mName(m) + (m.base ? ' (sopra)' : '')]).concat(S.items.filter(i => i.t === 'piece' || modById(i.mod)).map(i => ['item', i.id, itemName(i)]));
+  const ch = S.mods.map(m => ['mod', m.id, mName(m) + (m.base ? ' (sopra)' : '')]).concat(S.items.filter(i => i.t === 'piece' || i.t === 'floor' || modById(i.mod) || itemById(i.floor)).map(i => ['item', i.id, itemName(i)]));
   $('outl').innerHTML = ch.map(([k, id, t]) => `<span class="chip ${selO && selO.k === k && selO.id === id ? 'on' : ''}" data-k="${k}" data-id="${id}">${esc(t)}</span>`).join('');
   $('outl').querySelectorAll('[data-k]').forEach(c => c.onclick = () => select({ k: c.dataset.k, id: +c.dataset.id }));
 }
 function select(o) { if (o && o.h != null) o = { k: o.k, id: o.id }; selO = o; rebuild(); if (o && isMobile()) openSheet('left'); }
 function renderProps() {
   const el = $('props'), o = getObj(selO);
-  if (!o) { el.innerHTML = `<h3>Proprietà</h3><p class="note">Tocca un oggetto per vederne le proprietà, oppure scegli uno strumento in alto: <b>Modulo</b> per aggiungere moduli vuoti, <b>Piano</b> per pedane e tavole, <b>Ringhiera</b>, <b>Scala</b>, <b>Mensola</b>, <b>Putrella</b>, <b>Motore</b>, <b>Zavorra</b>.</p>
+  if (!o) { el.innerHTML = `<h3>Proprietà</h3><p class="note">Tocca un oggetto per vederne le proprietà, oppure scegli uno strumento in alto: <b>Modulo</b> per la struttura (sempre senza tavole), <b>Tavole</b> da rosetta a rosetta, <b>Ringhiera</b>, <b>Scala</b>, <b>Mensola</b>, <b>Putrella</b>, <b>Motore</b>, <b>Zavorra</b>.</p>
     <h3>Allargamento dall'angolo</h3><div class="note" style="margin-bottom:6px">Con un modulo selezionato, i pallini arancioni lo allargano passando per queste misure.</div><div class="chips" id="seq"></div>
     <label>Modo<select id="snap"><option value="seq" ${S.snap === 'seq' ? 'selected' : ''}>misure in sequenza</option><option value="whole" ${S.snap === 'whole' ? 'selected' : ''}>solo campate intere</option></select></label>`;
     $('seq').innerHTML = LEDGERS.map(L => `<span class="chip ${S.seq.includes(L) ? 'on' : ''}" data-l="${L}"><i style="background:${colOf(L)}"></i>${LEN(L)}</span>`).join('');
@@ -938,48 +967,59 @@ function renderProps() {
   let h = '';
   const sel = (p, opts, v) => `<select data-p="${p}">${opts.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   if (selO.k === 'mod') {
-    const m = o, g = GEO.get(m.id);
+    const m = o, g = GEO.get(m.id), grp = groupOf(m), fls = [...S.items.filter(i => i.t === 'floor' && inMods(grp, (i.x0 + i.x1) / 2, (i.z0 + i.z1) / 2))];
+    const dm = (o2) => sel('dMode_' + o2, [['zigzag', 'a zig zag'], ['same', 'tutte nello stesso verso'], ['alt', 'versi opposti campata per campata'], ['spiral', 'a rincorsa (girano attorno)']], (m.dMode || {})[o2] || 'zigzag');
     h = `<h3>${esc(mName(m))}${m.base ? ' · sopra un altro modulo' : ''}</h3>
       <div class="row"><label>Nome<input type="text" data-p="name" value="${esc(m.name || '')}" placeholder="${esc(mName(m))}"></label></div>
-      <div class="row"><label>${m.top === 'none' ? 'Altezza in cima (m)' : 'Altezza del piano (m)'}<input type="number" data-p="H" step="0.05" value="${m.H}"></label>${m.base ? `<label>Parte da (m)<input type="number" value="${m.base}" disabled></label>` : ''}</div>
-      ${m.base ? `<div class="note" style="margin:-4px 0 8px">Struttura arrotondata al passo delle rosette: cima a ${LEN(g.T)} m.</div>` : ''}
-      <label>Piano${sel('top', Object.entries(TOPS).map(([k, t]) => [k, t.n]), m.top)}</label>
-      ${m.top !== 'none' ? `<label>${m.top === 'h20' ? 'Tavole' : m.top === 'steel' ? 'Pianali' : 'Pedane'}${sel('dir', [['x', 'orizzontali (lato lungo in larghezza)'], ['z', 'verticali (lato lungo in profondità)']], m.dir)}</label>` : ''}
+      <h3>Altezze</h3>
+      <div class="row"><label>Cima di questo modulo (m)<input type="number" data-p="H" step="${grp.length > 1 || m.base ? 0.5 : 0.01}" value="${g.T}"></label>${m.base ? `<label>Parte da (m)<input type="number" value="${m.base}" disabled></label>` : ''}</div>
+      <div class="note" style="margin:-4px 0 8px">${grp.length > 1 || m.base ? `Collegato ad altri ${grp.length - 1} moduli: scatta di 50 cm, così le rosette restano allineate.` : 'Modulo da solo: lo alzi al centimetro.'}</div>
+      ${grp.length > 1 || fls.length ? `<label>Tutta la struttura collegata (${grp.length} modul${grp.length > 1 ? 'i' : 'o'}${fls.length ? `, tavole a ${fls.map(f => LEN(f.y + TOPS[f.kind].thk)).join(' / ')} m` : ''}): alza o abbassa al centimetro</label>
+      <div class="btns" style="margin:-2px 0 8px">${[-0.1, -0.05, -0.01, 0.01, 0.05, 0.1].map(d => `<button class="mini" data-sh="${d}">${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm</button>`).join('')}</div>` : ''}
       <h3>Campate</h3>
       <div class="note" style="margin-bottom:4px">Larghezze (da sinistra)</div><div class="sizes">${m.cols.map((L, i) => `<select data-c="${i}">${lenOpts(L)}</select><button class="mini" data-cdel="${i}" ${m.cols.length < 2 ? 'disabled' : ''}>✕</button>`).join('')}</div><div class="btns" style="margin:-2px 0 8px"><button class="mini" id="cAdd">+ colonna</button></div>
       <div class="note" style="margin-bottom:4px">Profondità (dal fondo)</div><div class="sizes">${m.rows.map((L, j) => `<select data-r="${j}">${lenOpts(L)}</select><button class="mini" data-rdel="${j}" ${m.rows.length < 2 ? 'disabled' : ''}>✕</button>`).join('')}</div><div class="btns" style="margin:-2px 0 8px"><button class="mini" id="rAdd">+ fila</button></div>
-      <h3>Parapetti</h3><div class="rails"><span></span><span class="chip c ${m.rails.back ? 'on' : ''}" data-rl="back">fondo</span><span></span><span class="chip ${m.rails.left ? 'on' : ''}" data-rl="left">sinistra</span><span class="chip" style="opacity:.35;cursor:default;justify-content:center">modulo</span><span class="chip ${m.rails.right ? 'on' : ''}" data-rl="right">destra</span><span></span><span class="chip c ${m.rails.front ? 'on' : ''}" data-rl="front">fronte</span><span></span></div>
-      <label>Parapetto${sel('railType', [['ledger', 'correnti sulle rosette'], ['frame', 'ringhiere a misura (attacco a rosetta)']], m.railType || 'ledger')}</label>
-      ${!m.base ? `<h3>Piano dentro il muro</h3><div class="row"><label>Piano intermedio${sel('midTop', [['none', 'nessuno'], ['event', 'Pedane Event'], ['h20', 'H20 + tavole'], ['steel', 'Pianali in acciaio']], m.midTop || 'none')}</label>${m.midTop && m.midTop !== 'none' ? `<label>Altezza piano (m)<input type="number" data-p="midH" step="0.05" value="${m.midH || 1.2}"></label>` : ''}</div>
-      ${m.midTop && m.midTop !== 'none' ? `<label>${m.midTop === 'h20' ? 'Tavole' : 'Pedane'}${sel('midDir', [['x', 'orizzontali (lato lungo in larghezza)'], ['z', 'verticali (lato lungo in profondità)']], m.midDir || m.dir)}</label>` : ''}
-      <div class="btns" style="margin:-2px 0 8px"><button class="mini" id="mAlign">Piano alla quota del palco vicino</button></div>` : ''}
-      <label>Diagonali interne${sel('diagIn', [['auto', 'automatiche (sì per muri e torri)'], ['1', 'sì'], ['0', 'no']], m.diagIn == null ? 'auto' : m.diagIn ? '1' : '0')}</label>
-      <label>Passaggio nelle baie (diagonali del primo livello)${sel('pass', [['', 'normali'], ['up05', 'alzate di 50 cm'], ['up1', 'alzate di 1 m (si passa sotto)'], ['off', 'tolte']], m.pass || '')}</label>
+      <h3>Diagonali</h3>
+      <div class="row"><label>Quante${sel('diag', [[1, 'ogni campata'], [2, 'una ogni due'], [3, 'una ogni tre'], [0, 'nessuna']], m.diag)}</label><label>Interne${sel('diagIn', [['auto', 'automatiche'], ['1', 'sì'], ['0', 'no']], m.diagIn == null ? 'auto' : m.diagIn ? '1' : '0')}</label></div>
+      <label>Facce lungo la larghezza (orizzontali viste dall'alto)<span class="lenwrap">${dm('x')}<button class="mini" data-flip="x" title="Inverti il verso">⇄</button></span></label>
+      <label>Facce lungo la profondità (verticali viste dall'alto)<span class="lenwrap">${dm('z')}<button class="mini" data-flip="z" title="Inverti il verso">⇄</button></span></label>
+      ${(m.dMode || {}).x === 'spiral' ? `<p class="note" style="margin:-4px 0 8px">A rincorsa: le diagonali salgono girando attorno al modulo ${(m.dFlip || {}).x ? 'in senso antiorario' : 'in senso orario'} (visto dall'alto). ⇄ cambia il giro.</p>` : ''}
+      <label>Passaggio nelle baie (diagonali del primo giro)${sel('pass', [['', 'normali'], ['up05', 'alzate di 50 cm'], ['up1', 'alzate di 1 m (si passa sotto)'], ['off', 'tolte']], m.pass || '')}</label>
       ${m.pass ? `<div class="chips" style="margin-top:-4px">${Object.entries(SIDES).map(([k, t]) => `<span class="chip ${(m.passSides || { back: true, left: true, right: true, front: true })[k] ? 'on' : ''}" data-ps="${k}">${t}</span>`).join('')}</div>` : ''}
-      <div class="row"><label>Diagonali${sel('diag', [[1, 'ogni campata'], [2, 'una ogni due'], [3, 'una ogni tre'], [0, 'nessuna']], m.diag)}</label><label>Squadra${sel('sq', [[2, 'a scacchiera'], [1, 'ogni campata'], [3, 'angoli'], [0, 'nessuna']], m.sq)}</label></div>
+      <label>Correnti di squadra${sel('sq', [[2, 'a scacchiera'], [1, 'ogni campata'], [3, 'angoli'], [0, 'nessuna']], m.sq)}</label>
       <div class="row"><label>X (m)<input type="number" data-p="x" step="0.05" value="${m.x}"></label><label>Z (m)<input type="number" data-p="z" step="0.05" value="${m.z}"></label></div>
-      <h3>Costruisci sopra</h3><div class="btns" style="margin-bottom:6px"><button class="mini" data-wall="back">Muro sul fondo</button><button class="mini" data-wall="left">Muro a sinistra</button><button class="mini" data-wall="right">Muro a destra</button><button class="mini" data-wall="front">Muro sul fronte</button></div><p class="note" style="margin-top:0">Oppure strumento Modulo: tocca una campata del palco per un modulo sopra solo lì, poi allargalo.</p>
+      <h3>Costruisci sopra</h3><div class="btns" style="margin-bottom:6px"><button class="mini" data-wall="back">Muro sul fondo</button><button class="mini" data-wall="left">Muro a sinistra</button><button class="mini" data-wall="right">Muro a destra</button><button class="mini" data-wall="front">Muro sul fronte</button></div><p class="note" style="margin-top:0">Oppure strumento Modulo: tocca una campata per un modulo sopra solo lì, poi allargalo.</p>
       <div class="btns"><button class="mini" id="mUp">+ Modulo sopra (tutto)</button><button class="mini" id="mDupR">Duplica a destra</button><button class="mini" id="mDupF">Duplica davanti</button><button class="mini" id="mDel" style="color:var(--err)">Elimina</button></div>`;
   } else {
-    const it = o, m = modById(it.mod), g = m && GEO.get(m.id);
-    h = it.t === 'piece' ? `<h3>${esc(itemName(it))} · pezzo libero</h3><p class="note">Parte dalla rosetta a ${LEN(it.a[1])} m. Per cambiarlo eliminalo e rifallo con lo strumento Pezzo.</p>` : `<h3>${esc(itemName(it))} · su ${esc(mName(m))}</h3>`;
+    const it = o, fgI = it.floor ? null : null, flo = (it.t === 'stair' || it.t === 'bracket') ? itemById(it.floor) : null, m = modById(it.mod), g = flo ? { Hs: r2(flo.y + TOPS[flo.kind].thk) } : m && GEO.get(m.id);
+    h = it.t === 'piece' ? `<h3>${esc(itemName(it))} · pezzo libero</h3><p class="note">Parte dalla rosetta a ${LEN(it.a[1])} m. Per cambiarlo eliminalo e rifallo con lo strumento Pezzo.</p>`
+      : it.t === 'floor' ? `<h3>Tavole a ${LEN(it.y + TOPS[it.kind].thk)} m</h3><p class="note" style="margin-top:0">Appoggiate alle rosette a ${LEN(it.y)} m, da ${LEN(it.x0)} ; ${LEN(it.z0)} a ${LEN(it.x1)} ; ${LEN(it.z1)}.</p>`
+      : `<h3>${esc(itemName(it))}${m ? ' · su ' + esc(mName(m)) : ''}</h3>`;
+    if (it.t === 'floor') h += `<label>Tipo${sel('kind', Object.entries(TOPS).filter(([k]) => k !== 'none').map(([k, t]) => [k, t.n]), it.kind)}</label>
+      <label>${it.kind === 'h20' ? 'Tavole' : it.kind === 'steel' ? 'Pianali' : 'Pedane'}${sel('dir', [['x', 'orizzontali (lato lungo in larghezza)'], ['z', 'verticali (lato lungo in profondità)']], it.dir || 'x')}</label>
+      <h3>Ringhiere (alte 1 m)</h3><div class="rails"><span></span><span class="chip c ${(it.rails || {}).back ? 'on' : ''}" data-rl="back">fondo</span><span></span><span class="chip ${(it.rails || {}).left ? 'on' : ''}" data-rl="left">sinistra</span><span class="chip" style="opacity:.35;cursor:default;justify-content:center">tavole</span><span class="chip ${(it.rails || {}).right ? 'on' : ''}" data-rl="right">destra</span><span></span><span class="chip c ${(it.rails || {}).front ? 'on' : ''}" data-rl="front">fronte</span><span></span></div>
+      <label>Tipo di ringhiera${sel('railType', [['ledger', 'corrente sulla rosetta a +1 m'], ['frame', 'ringhiera a misura alta 1 m']], it.railType || 'ledger')}</label>`;
     if (it.t === 'stair') h += `<div class="row"><label>Lato${sel('side', Object.entries(SIDES), it.side)}</label><label>Larghezza${sel('w', [[0.64, '0,64'], [1.0, '1,00'], [1.09, '1,09'], [2.07, '2,07'], [2.57, '2,57']], it.w)}</label></div><label>Posizione lungo il lato (m dal bordo)<input type="number" data-p="pos" step="0.05" value="${it.pos}"></label><div class="note">${Math.max(2, Math.ceil(g.Hs / 0.2 - 1e-6)) - 1} gradini · alzata ${fm(g.Hs / Math.max(2, Math.ceil(g.Hs / 0.2 - 1e-6)) * 100, 0)} cm · pedata 30 cm</div>`;
     if (it.t === 'bracket') h += `<div class="row"><label>Lato${sel('side', Object.entries(SIDES), it.side)}</label><label>Sbalzo${sel('L', [[0.39, '0,39'], [0.73, '0,73'], [1.09, '1,09']], it.L)}</label></div>`;
     if (it.t === 'ballast') h += `<div class="row"><label>Tipo${sel('kind', [['ibc', 'Cisternetta IBC 1000 L'], ['cls', 'Blocco in cls']], it.kind || 'cls')}</label><label>${it.kind === 'cls' ? 'Peso (kg)' : 'Acqua (litri)'}<input type="number" data-p="kg" step="50" min="0" max="${it.kind === 'cls' ? 3000 : 1000}" value="${it.kg}"></label></div><div class="row"><label>Orientamento${sel('rot', [[0, 'lato lungo in larghezza'], [1, 'lato lungo in profondità']], it.rot || 0)}</label></div><p class="note">Trascinala: si centra nelle campate. Cinghiata ai due montanti più vicini.</p>`;
     if (it.t === 'beam') {
-      const B = it._B, lines = (it.axis || 'z') === 'z' ? g.xs.map(v => r2(v - g.x0)) : g.zs.map(v => r2(v - g.z0));
+      const B = it._B;
       h += `<label>Tipo${sel('kind', Object.entries(BEAMT).map(([k, t]) => [k, `${t.name} · ${fm(t.kgm, 1)} kg/m`]), it.kind)}</label>
-        <div class="row"><label>Direzione${sel('axis', [['z', 'da dietro ad avanti'], ['x', 'da sinistra a destra']], it.axis || 'z')}</label><label>Posizione dal bordo (m)<input type="number" data-p="u" step="0.05" value="${it.u}"></label></div>
-        <div class="row"><label>Sbalzo ${(it.axis || 'z') === 'z' ? 'davanti' : 'a destra'} (m)<input type="number" data-p="ovF" step="0.1" min="0" value="${it.ovF || 0}"></label><label>Sbalzo ${(it.axis || 'z') === 'z' ? 'dietro' : 'a sinistra'} (m)<input type="number" data-p="ovB" step="0.1" min="0" value="${it.ovB || 0}"></label></div>
+        <div class="row"><label>Punta ${BEAM_FRONT[it.dir || '+z']}<span class="lenwrap"><button class="mini" id="bRotL">↺ 90° a sinistra</button><button class="mini" id="bRotR">↻ 90° a destra</button></span></label></div>
+        <div class="row"><label>Posizione dal bordo (m)<input type="number" data-p="u" step="0.05" value="${it.u}"></label></div>
+        <div class="row"><label>Sbalzo in punta (m)<input type="number" data-p="ovF" step="0.1" min="0" value="${it.ovF || 0}"></label><label>Sbalzo dietro (m)<input type="number" data-p="ovB" step="0.1" min="0" value="${it.ovB || 0}"></label></div>
         <div class="note" style="margin-bottom:6px">Trascinala sul modulo: si aggancia ai montanti e al centro delle campate. ${B ? `Lunga ${LEN(B.L)} m · appoggi a ${B.sup.map(LEN).join(' · ')} m dall'inizio · reazioni ${B.R.map(r => fm(r, 1)).join(' · ')} kN${B.R.some(r => r < 0) ? ' (negativa = tira verso l\'alto: va ancorata)' : ''}` : ''}</div>
-        <h3>Motori</h3><table><thead><tr><th>Posizione dall'inizio (m)</th><th>Carico (kg)</th><th></th></tr></thead><tbody>${(it.hoists || []).map((p, i) => `<tr><td><input type="number" data-hp="${i}" data-f="p" step="0.1" value="${p.p}"></td><td><input type="number" data-hp="${i}" data-f="kg" step="10" value="${p.kg}"></td><td><button class="mini" data-hdel="${i}">✕</button></td></tr>`).join('')}</tbody></table>
+        <h3>Motori</h3><table><thead><tr><th>Posizione dalla coda (m)</th><th>Carico (kg)</th><th></th></tr></thead><tbody>${(it.hoists || []).map((p, i) => `<tr><td><input type="number" data-hp="${i}" data-f="p" step="0.1" value="${p.p}"></td><td><input type="number" data-hp="${i}" data-f="kg" step="10" value="${p.kg}"></td><td><button class="mini" data-hdel="${i}">✕</button></td></tr>`).join('')}</tbody></table>
         <div class="btns"><button class="mini" id="hAdd">+ motore in punta</button></div>`;
     }
     h += `<div class="btns" style="margin-top:10px"><button class="mini" id="iDel" style="color:var(--err)">Elimina</button><button class="mini" id="iClose">Chiudi</button></div>`;
   }
   el.innerHTML = h;
   const set = (fn) => { fn(); commit(); rebuild(); };
-  el.querySelectorAll('[data-p]').forEach(i => i.onchange = () => set(() => { const p = i.dataset.p, v = i.value; o[p] = p === 'diagIn' ? (v === 'auto' ? null : v === '1') : ['name', 'top', 'dir', 'side', 'kind', 'axis', 'railType', 'pass', 'midTop', 'midDir'].includes(p) ? v : r2(num(v)); if (p === 'kind' && o.t === 'ballast' && v === 'ibc') o.kg = Math.min(1000, o.kg || 1000); if (p === 'axis') o.u = 0; if (p === 'H' && o.H < 0.4) o.H = 0.4; }));
+  el.querySelectorAll('[data-p]').forEach(i => i.onchange = () => set(() => { const p = i.dataset.p, v = i.value;
+    if (p === 'H' && selO.k === 'mod') { setModH(o, num(v, o.H)); return; }
+    if (p.startsWith('dMode_')) { const k = p.slice(6), was = (o.dMode || {})[k]; o.dMode = { ...(o.dMode || {}), [k]: v }; if (v === 'spiral') { o.dMode = { x: 'spiral', z: 'spiral' }; o.dFlip = { x: !!(o.dFlip || {})[k], z: !!(o.dFlip || {})[k] }; } else if (was === 'spiral') { const ok = k === 'x' ? 'z' : 'x'; if (o.dMode[ok] === 'spiral') o.dMode[ok] = v; } return; }
+    o[p] = p === 'diagIn' ? (v === 'auto' ? null : v === '1') : ['name', 'top', 'dir', 'side', 'kind', 'axis', 'railType', 'pass'].includes(p) ? v : r2(num(v)); if (p === 'kind' && o.t === 'ballast' && v === 'ibc') o.kg = Math.min(1000, o.kg || 1000); }));
   if (selO.k === 'mod') {
     const m = o;
     el.querySelectorAll('[data-c]').forEach(s => s.onchange = () => set(() => m.cols[+s.dataset.c] = num(s.value)));
@@ -987,20 +1027,20 @@ function renderProps() {
     el.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => set(() => m.cols.splice(+b.dataset.cdel, 1)));
     el.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => set(() => m.rows.splice(+b.dataset.rdel, 1)));
     $('cAdd').onclick = () => set(() => m.cols.push(m.cols[m.cols.length - 1])); $('rAdd').onclick = () => set(() => m.rows.push(m.rows[m.rows.length - 1]));
-    el.querySelectorAll('[data-rl]').forEach(c => c.onclick = () => set(() => m.rails[c.dataset.rl] = !m.rails[c.dataset.rl]));
+    el.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => set(() => shiftGroup(m, num(b.dataset.sh))));
+    el.querySelectorAll('[data-flip]').forEach(b => b.onclick = () => set(() => { m.dFlip = { ...(m.dFlip || {}) }; const k = b.dataset.flip, v = !m.dFlip[k]; if ((m.dMode || {})[k] === 'spiral') m.dFlip = { x: v, z: v }; else m.dFlip[k] = v; }));
     el.querySelectorAll('[data-ps]').forEach(c => c.onclick = () => set(() => { m.passSides = m.passSides || { back: true, left: true, right: true, front: true }; m.passSides[c.dataset.ps] = !m.passSides[c.dataset.ps]; }));
     $('mUp').onclick = () => stackOn(m);
-    if ($('mAlign')) $('mAlign').onclick = () => { const g = GEO.get(m.id); let best = null;
-      S.mods.forEach(o => { if (o === m || o.base || o.top === 'none') return; const h = GEO.get(o.id), d = Math.max(0, Math.max(h.x0 - g.x1, g.x0 - h.x1)) + Math.max(0, Math.max(h.z0 - g.z1, g.z0 - h.z1)); if (!best || d < best.d) best = { o, d }; });
-      if (!best) { alert('Nessun palco vicino con un piano.'); return; } set(() => { m.midTop = best.o.top; m.midH = best.o.H; m.midDir = best.o.dir; if (m.H < m.midH + 1) m.H = r2(m.midH + 3); }); };
     el.querySelectorAll('[data-wall]').forEach(b => b.onclick = () => { const s2 = b.dataset.wall, nc = m.cols.length - 1, nr = m.rows.length - 1; ({ back: () => stackBays(m, 0, nc, 0, 0, 4), front: () => stackBays(m, 0, nc, nr, nr, 4), left: () => stackBays(m, 0, 0, 0, nr, 4), right: () => stackBays(m, nc, nc, 0, nr, 4) })[s2](); });
     $('mDupR').onclick = () => dupMod(m, 'x'); $('mDupF').onclick = () => dupMod(m, 'z');
-    $('mDel').onclick = () => set(() => { const kill = (mm) => { S.items = S.items.filter(i => i.mod !== mm.id); S.mods = S.mods.filter(x => x !== mm); }; kill(m); selO = null; });
+    $('mDel').onclick = () => set(() => { S.items = S.items.filter(i => i.mod !== m.id); S.mods = S.mods.filter(x => x !== m); selO = null; });
   } else {
     const it = o;
     el.querySelectorAll('[data-hp]').forEach(i => i.onchange = () => set(() => it.hoists[+i.dataset.hp][i.dataset.f] = r2(num(i.value))));
     el.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => set(() => it.hoists.splice(+b.dataset.hdel, 1)));
-    if ($('hAdd')) $('hAdd').onclick = () => set(() => { it.hoists = it.hoists || []; it.hoists.push({ p: r2((it._B ? it._B.L : 3) - 0.2), kg: 250 }); });
+    if ($('hAdd')) $('hAdd').onclick = () => set(() => { it.hoists = it.hoists || []; it.hoists.push({ p: r2((it._B ? it._B.L : 3) - 0.1), kg: 250 }); });
+    if ($('bRotL')) $('bRotL').onclick = () => set(() => rotateBeam(it, false)); if ($('bRotR')) $('bRotR').onclick = () => set(() => rotateBeam(it, true));
+    el.querySelectorAll('[data-rl]').forEach(c => c.onclick = () => set(() => { it.rails = { ...(it.rails || {}) }; it.rails[c.dataset.rl] = !it.rails[c.dataset.rl]; }));
     $('iDel').onclick = () => set(() => { S.items = S.items.filter(x => x !== it); selO = null; });
     $('iClose').onclick = () => { selO = null; rebuild(); closeSheets(); };
   }
@@ -1028,16 +1068,16 @@ const ICO = {
   erase: '<path d="M6 6l12 12M18 6L6 18"/>',
   piece: '<circle cx="12" cy="12" r="3"/><path d="M12 2v7M12 15v7M2 12h7M15 12h7"/>',
 };
-const TOOLS = [['select', 'Seleziona'], ['mod', 'Modulo'], ['piece', 'Pezzo'], ['deck', 'Piano'], ['rail', 'Ringhiera'], ['stair', 'Scala'], ['bracket', 'Mensola'], ['beam', 'Putrella'], ['hoist', 'Motore'], ['ballast', 'Zavorra'], ['erase', 'Elimina']];
+const TOOLS = [['select', 'Seleziona'], ['mod', 'Modulo'], ['piece', 'Pezzo'], ['deck', 'Tavole'], ['rail', 'Ringhiera'], ['stair', 'Scala'], ['bracket', 'Mensola'], ['beam', 'Putrella'], ['hoist', 'Motore'], ['ballast', 'Zavorra'], ['erase', 'Elimina']];
 const TO = { bkind: 'ibc', pk: 'ledger', pL: 2.07, pL2: 2.57, pH: 2.0, deck: 'event', stairW: 1.0, brL: 0.73, beam: 'ipe240', ovF: 1.5, hkg: 250, bkg: 500 };
 $('tools').innerHTML = TOOLS.map(([k, t]) => `<button class="tool" data-tool="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg>${t}</button>`).join('');
 $('tools').querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
 const TOOLHINT = {
   select: 'Tocca un oggetto per selezionarlo. Con un modulo selezionato: pallini arancioni = allarga, rombo verde = sposta.',
   mod: 'Tocca il terreno per un nuovo modulo (si aggancia ai bordi degli altri) · tocca la cima di un modulo per metterne uno sopra.',
-  deck: 'Tocca un modulo per mettere questo piano:', rail: 'Tocca il lato di un modulo per mettere o togliere la ringhiera.',
-  stair: 'Tocca il lato di un modulo dove vuoi la scala.', bracket: 'Tocca il lato di un modulo dove vuoi la mensola.',
-  beam: 'Tocca la cima di un modulo: la putrella va da dietro ad avanti sulla fila di montanti più vicina.', hoist: 'Tocca una putrella nel punto dove appendere il motore.',
+  deck: 'Tocca una rosetta in un angolo e poi quella nell\'angolo opposto (stessa altezza): mette tavole e cavalle. Oppure tocca un modulo per coprirne la cima.', rail: 'Tocca il lato delle tavole per mettere o togliere la ringhiera (alta 1 m).',
+  stair: 'Tocca il lato delle tavole dove vuoi la scala.', bracket: 'Tocca il lato delle tavole dove vuoi la mensola.',
+  beam: 'Tocca la cima di un modulo: la putrella va da dietro ad avanti sulla fila di montanti più vicina, con il motore a 10 cm dalla punta.', hoist: 'Tocca una putrella nel punto dove appendere il motore.',
   ballast: 'Tocca dentro un modulo: la zavorra va al centro della campata, cinghiata ai montanti. Poi la trascini dove vuoi.',
   piece: 'Trascina da una rosetta per tirare il pezzo (si aggancia alle misure Layher), oppure tocca due rosette: ci mette il pezzo giusto. Montante: trascina in su, o tocca il terreno.', erase: 'Tocca un oggetto per eliminarlo.',
 };
@@ -1045,7 +1085,7 @@ function setTool(t) {
   tool = t; $('tools').querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); cv.classList.toggle('tool', t !== 'select');
   const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, x]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
   let o = `<span>${TOOLHINT[t]}</span>`;
-  if (t === 'deck') o += sel('oDeck', Object.entries(TOPS).map(([k, x]) => [k, x.n]), TO.deck);
+  if (t === 'deck') o += sel('oDeck', Object.entries(TOPS).filter(([k]) => k !== 'none').map(([k, x]) => [k, x.n]), TO.deck) + sel('oDdir', [['x', 'orizzontali'], ['z', 'verticali']], TO.ddir || 'x');
   if (t === 'stair') o += `<b>larghezza</b>` + sel('oStair', [[0.64, '0,64'], [1.0, '1,00'], [1.09, '1,09'], [2.07, '2,07'], [2.57, '2,57']], TO.stairW);
   if (t === 'bracket') o += `<b>sbalzo</b>` + sel('oBr', [[0.39, '0,39'], [0.73, '0,73'], [1.09, '1,09']], TO.brL);
   if (t === 'beam') o += sel('oBeam', Object.entries(BEAMT).map(([k, x]) => [k, x.name]), TO.beam) + `<b>sbalzo davanti</b><input id="oOv" type="number" step="0.1" min="0" value="${TO.ovF}" style="width:70px">`;
@@ -1057,10 +1097,10 @@ function setTool(t) {
     else o += `<select id="oPL">${lenOpts(TO.pL)}</select>` + (TO.pk === 'sq' ? `<b>×</b><select id="oPL2">${lenOpts(TO.pL2)}</select>` : TO.pk === 'diag' ? '<b>alta 2,00 m</b>' : ''); }
   if (t === 'ballast') { o += sel('oBkind', [['ibc', 'Cisternetta IBC 1000 L'], ['cls', 'Blocco in cls']], TO.bkind); if (TO.bkind === 'cls') o += sel('oBk', [[250, '250 kg'], [500, '500 kg'], [1000, '1000 kg']], TO.bkg); }
   $('opts').innerHTML = o;
-  [['oBkind', 'bkind', 0], ['oPH', 'pH', 1], ['oPL', 'pL', 1], ['oPL2', 'pL2', 1], ['oDeck', 'deck', 0], ['oStair', 'stairW', 1], ['oBr', 'brL', 1], ['oBeam', 'beam', 0], ['oOv', 'ovF', 1], ['oKg', 'hkg', 1], ['oBk', 'bkg', 1]].forEach(([id, k, n]) => { if ($(id)) $(id).onchange = () => TO[k] = n ? num($(id).value) : $(id).value; });
+  [['oDdir', 'ddir', 0], ['oBkind', 'bkind', 0], ['oPH', 'pH', 1], ['oPL', 'pL', 1], ['oPL2', 'pL2', 1], ['oDeck', 'deck', 0], ['oStair', 'stairW', 1], ['oBr', 'brL', 1], ['oBeam', 'beam', 0], ['oOv', 'ovF', 1], ['oKg', 'hkg', 1], ['oBk', 'bkg', 1]].forEach(([id, k, n]) => { if ($(id)) $(id).onchange = () => TO[k] = n ? num($(id).value) : $(id).value; });
   if ($('oBkind')) $('oBkind').onchange = () => { TO.bkind = $('oBkind').value; setTool('ballast'); };
   if ($('oPk')) $('oPk').onchange = () => { TO.pk = $('oPk').value; if (TO.pk === 'bracket' && ![0.39, 0.73, 1.09].includes(TO.pL)) TO.pL = 0.73; if (TO.pk.startsWith('greca') && !GRECA_L.includes(TO.pL)) TO.pL = 4.14; pend = null; setTool('piece'); };
-  pend = null; if (GEO.size) rebuild(); placeHandles(); dirty = true;
+  pend = null; fpend = null; if (GEO.size) rebuild(); placeHandles(); dirty = true;
 }
 function rosAt(cx, cy) { let best = null, bd = isMobile() ? 26 : 16; ROS.forEach(r => { const [x, y, z] = screenOf(new THREE.Vector3(...r)); if (z > 1) return; const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = r; } }); return best; }
 const PNAME = (pc) => pc.kind === 'diag' ? `Diagonale campata ${LEN(pc.L)}${COL_NAME['D' + lk(pc.L)] ? ' · ' + COL_NAME['D' + lk(pc.L)] : ''}` : `${PKN[pc.kind]} ${pc.kind === 'std' ? HN(pc.L) : pc.kind === 'sq' ? LEN(pc.L) + ' × ' + LEN(pc.L2) : LEN(pc.L)}${pc.kind !== 'std' && pc.kind !== 'sq' && COL_NAME[lk(pc.L)] ? ' · ' + COL_NAME[lk(pc.L)] : ''}`;
@@ -1121,32 +1161,55 @@ function sideFromHit(hit, g) {
   if (Math.abs(n.y) < 0.5) return Math.abs(n.x) > Math.abs(n.z) ? (n.x > 0 ? 'right' : 'left') : (n.z > 0 ? 'front' : 'back');
   const d = { left: p.x - g.x0, right: g.x1 - p.x, back: p.z - g.z0, front: g.z1 - p.z }; return Object.entries(d).sort((a, b) => a[1] - b[1])[0][0];
 }
+function floorUnder(hit) { // tavole toccate (o quelle sotto il punto toccato su un modulo)
+  const ref = hit && hit.object.userData; if (ref && ref.k === 'item') { const it = itemById(ref.id); if (it && it.t === 'floor') return it; if (it && (it.t === 'stair' || it.t === 'bracket')) return itemById(it.floor); }
+  if (!hit) return null; const p = hit.point;
+  return S.items.filter(i => i.t === 'floor' && p.x > i.x0 - 0.05 && p.x < i.x1 + 0.05 && p.z > i.z0 - 0.05 && p.z < i.z1 + 0.05).sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y))[0] || null;
+}
+function newModAt(x, z) { // nuovo modulo: senza tavole; se tocca un modulo esistente ne prende l'altezza
+  const id = S.nid++, m = newMod({ id, H: 1.0 }); [m.x, m.z] = magnet(m, x - sum(m.cols) / 2, z - sum(m.rows) / 2);
+  const nb = S.mods.find(o => !o.base && touching(m, o)); const last = S.mods.filter(o => !o.base).slice(-1)[0]; m.H = nb ? nb.H : last ? last.H : 1.0;
+  S.mods.push(m); selO = { k: 'mod', id }; commit(); rebuild();
+}
 function applyTool(hit, groundPt) {
   const ref = hit && hit.object.userData, o = ref && getObj(ref);
-  if (tool === 'erase') { if (!o) return; if (ref.k === 'mod') { S.items = S.items.filter(i => i.mod !== o.id); S.mods = S.mods.filter(m => m !== o); } else S.items = S.items.filter(i => i !== o); selO = null; commit(); rebuild(); return; }
+  if (tool === 'erase') { if (!o) return; if (ref.k === 'mod') { S.items = S.items.filter(i => i.mod !== o.id); S.mods = S.mods.filter(m => m !== o); } else S.items = S.items.filter(i => i !== o && i.floor !== o.id); selO = null; commit(); rebuild(); return; }
   if (tool === 'mod') {
-    if (ref && ref.k === 'mod') { const m = o, g = GEO.get(m.id); if (hit.point.y > Math.max(g.T, g.Hs) - 0.15) { const i = Math.max(0, g.xs.findIndex((x, k) => k < g.nc && hit.point.x >= x && hit.point.x <= g.xs[k + 1])), j = Math.max(0, g.zs.findIndex((z, k) => k < g.nr && hit.point.z >= z && hit.point.z <= g.zs[k + 1])); stackBays(m, i, i, j, j); return; } }
-    if (!groundPt) return;
-    const last = S.mods.filter(m => !m.base).slice(-1)[0], id = S.nid++, m = newMod({ id, H: last ? last.H : 1.2, top: last ? last.top : 'event', dir: last ? last.dir : 'x', rails: { back: false, left: false, right: false, front: false } });
-    [m.x, m.z] = magnet(m, groundPt.x - sum(m.cols) / 2, groundPt.z - sum(m.rows) / 2); S.mods.push(m); selO = { k: 'mod', id }; commit(); rebuild(); return;
+    if (ref && ref.k === 'mod') { const m = o, g = GEO.get(m.id); if (hit.point.y > g.T - 0.15) { const i = Math.max(0, g.xs.findIndex((x, k) => k < g.nc && hit.point.x >= x && hit.point.x <= g.xs[k + 1])), j = Math.max(0, g.zs.findIndex((z, k) => k < g.nr && hit.point.z >= z && hit.point.z <= g.zs[k + 1])); stackBays(m, i, i, j, j); return; } }
+    if (groundPt) newModAt(groundPt.x, groundPt.z); return;
+  }
+  if (tool === 'rail' || tool === 'stair' || tool === 'bracket') {
+    const fl = floorUnder(hit); if (!fl) { flash('Prima metti le tavole (strumento Tavole), poi ringhiere, scale e mensole sui loro lati.'); return; }
+    const fg = { x0: fl.x0, x1: fl.x1, z0: fl.z0, z1: fl.z1 }, side = sideFromHit(hit, fg), id = S.nid++;
+    if (tool === 'rail') { fl.rails = { ...(fl.rails || {}) }; fl.rails[side] = !fl.rails[side]; commit(); rebuild(); return; }
+    if (tool === 'stair') { const [p, q] = sideLine(fg, side), ax = p[1] === q[1] ? 0 : 1, len = ax ? q[1] - p[1] : q[0] - p[0], pos = r2(Math.max(TO.stairW / 2, Math.min(len - TO.stairW / 2, ax ? hit.point.z - p[1] : hit.point.x - p[0]))); S.items.push({ id, t: 'stair', floor: fl.id, side, pos, w: TO.stairW }); }
+    else S.items.push({ id, t: 'bracket', floor: fl.id, side, L: TO.brL });
+    selO = { k: 'item', id }; commit(); rebuild(); return;
   }
   if (!ref) return;
-  const m = ref.k === 'mod' ? o : modById(o.mod), g = GEO.get(m.id);
   if (tool === 'hoist') { if (ref.k !== 'item' || o.t !== 'beam' || !o._B) return; const B = o._B, s = r2(Math.max(0, Math.min(B.L, (hit.point.x - B.S0[0]) * B.u[0] + (hit.point.z - B.S0[1]) * B.u[1]))); o.hoists = o.hoists || []; o.hoists.push({ p: s, kg: TO.hkg }); selO = ref; commit(); rebuild(); return; }
   if (ref.k !== 'mod') { select(ref); return; }
-  const side = sideFromHit(hit, g);
-  if (tool === 'deck') { m.top = TO.deck; commit(); rebuild(); return; }
-  if (tool === 'rail') { m.rails[side] = !m.rails[side]; commit(); rebuild(); return; }
-  const id = S.nid++;
-  if (tool === 'stair') { const [p, q] = sideLine(g, side), ax = p[1] === q[1] ? 0 : 1, len = ax ? q[1] - p[1] : q[0] - p[0], pos = r2(Math.max(TO.stairW / 2, Math.min(len - TO.stairW / 2, ax ? hit.point.z - p[1] : hit.point.x - p[0]))); S.items.push({ id, t: 'stair', mod: m.id, side, pos, w: TO.stairW }); }
-  else if (tool === 'bracket') S.items.push({ id, t: 'bracket', mod: m.id, side, L: TO.brL });
-  else if (tool === 'ballast') { const px = groundPt ? groundPt.x : hit.point.x, pz = groundPt ? groundPt.z : hit.point.z, i = Math.max(0, g.xs.findIndex((x, k) => k < g.nc && px >= x && px <= g.xs[k + 1])), j = Math.max(0, g.zs.findIndex((z, k) => k < g.nr && pz >= z && pz <= g.zs[k + 1]));
-    const gm = m.base ? GEO.get((S.mods.find(o => !o.base && GEO.get(o.id).x0 <= px && GEO.get(o.id).x1 >= px && GEO.get(o.id).z0 <= pz && GEO.get(o.id).z1 >= pz) || m).id) : g;
+  const m = o, g = GEO.get(m.id), id = S.nid++;
+  if (tool === 'ballast') { const px = groundPt ? groundPt.x : hit.point.x, pz = groundPt ? groundPt.z : hit.point.z, i = Math.max(0, g.xs.findIndex((x, k) => k < g.nc && px >= x && px <= g.xs[k + 1])), j = Math.max(0, g.zs.findIndex((z, k) => k < g.nr && pz >= z && pz <= g.zs[k + 1]));
+    const gm = m.base ? GEO.get((S.mods.find(o2 => !o2.base && GEO.get(o2.id).x0 <= px && GEO.get(o2.id).x1 >= px && GEO.get(o2.id).z0 <= pz && GEO.get(o2.id).z1 >= pz) || m).id) : g;
     S.items.push({ id, t: 'ballast', mod: gm.m.id, kind: TO.bkind, kg: TO.bkind === 'cls' ? TO.bkg : 1000, rot: 0, x: r2((g.xs[i] + g.xs[i + 1]) / 2), z: r2((g.zs[j] + g.zs[j + 1]) / 2) }); }
-  else if (tool === 'beam') { const lines = g.xs.map(v => r2(v - g.x0)), px = hit.point.x - g.x0, u = lines.reduce((b, v) => Math.abs(v - px) < Math.abs(b - px) ? v : b, lines[0]); S.items.push({ id, t: 'beam', mod: m.id, kind: TO.beam, axis: 'z', u, ovF: TO.ovF, ovB: 0, hoists: [] }); }
+  else if (tool === 'beam') { const lines = g.xs.map(v => r2(v - g.x0)), px = hit.point.x - g.x0, u = lines.reduce((b, v) => Math.abs(v - px) < Math.abs(b - px) ? v : b, lines[0]); S.items.push({ id, t: 'beam', mod: m.id, kind: TO.beam, dir: '+z', u, ovF: TO.ovF, ovB: 0, hoists: [{ p: r2(g.D + TO.ovF - 0.10), kg: TO.hkg }] }); }
   else { select(ref); return; }
   selO = { k: 'item', id }; commit(); rebuild();
 }
+// tavole da rosetta a rosetta (strumento Tavole)
+let fpend = null;
+function deckTap(cx, cy, hit) {
+  const r = rosAt(cx, cy);
+  if (!r) { // tocco su un modulo: tavole su tutta la sua cima
+    const ref = hit && hit.object.userData; if (ref && ref.k === 'mod' && !fpend) { const g = GEO.get(ref.id); addFloor(g.x0, g.z0, g.x1, g.z1, g.T); } else { fpend = null; pend = null; rebuild(); } return; }
+  if (!fpend) { fpend = r; pend = { r, ends: [] }; rebuild(); flash(`Prima rosetta a ${LEN(r[1])} m: ora tocca la rosetta nell'angolo opposto, alla stessa altezza.`); return; }
+  if (Math.abs(r[1] - fpend[1]) > 0.02) { flash('Le due rosette devono essere alla stessa altezza.'); return; }
+  if (Math.abs(r[0] - fpend[0]) < 0.05 || Math.abs(r[2] - fpend[2]) < 0.05) { flash('Tocca la rosetta nell\'angolo opposto (non sullo stesso lato).'); return; }
+  const a = fpend; fpend = null; pend = null; addFloor(Math.min(a[0], r[0]), Math.min(a[2], r[2]), Math.max(a[0], r[0]), Math.max(a[2], r[2]), r[1]);
+}
+function addFloor(x0, z0, x1, z1, y) { const id = S.nid++; S.items.push({ id, t: 'floor', kind: TO.deck === 'none' ? 'event' : TO.deck, dir: TO.ddir || 'x', x0: r2(x0), z0: r2(z0), x1: r2(x1), z1: r2(z1), y: r2(y), rails: {} }); selO = { k: 'item', id }; commit(); rebuild(); }
+function flash(t) { $('opts').querySelector('span') && ($('opts').querySelector('span').textContent = t); }
 
 // =============== etichette ===============
 let LBL = [];
@@ -1196,9 +1259,9 @@ cv.addEventListener('pointerdown', e => {
     if (ref && (ref.h != null || (selO && selO.k === ref.k && selO.id === ref.id)) && !(ref.k === 'item' && itemById(ref.id) && itemById(ref.id).t === 'piece')) { drag = { mode: 'obj', ref, sx: e.clientX, sy: e.clientY, moved: 0, started: false }; if (ref.k === 'mod') { const m = modById(ref.id), g = GEO.get(m.id); Object.assign(drag, { y: Math.max(g.Hs, g.T), x: m.x, z: m.z }); drag.p0 = hitPlane(e.clientX, e.clientY, drag.y); } camGoal = null; return; } }
   drag = { mode: (e.button === 2 || e.shiftKey || e.ctrlKey) ? 'pan' : 'orbit', lx: e.clientX, ly: e.clientY, moved: 0 }; cv.classList.add('grabbing'); camGoal = null;
 });
-function nearestSide(px, pz, onlyGround) {
+function nearestSide(px, pz, onlyGround, floors) {
   let best = null;
-  GEO.forEach(g => { if (onlyGround && g.m.base) return; ['back', 'front', 'left', 'right'].forEach(side => { const [p, q] = sideLine(g, side), ax = p[1] === q[1] ? 0 : 1, t = Math.max(0, Math.min(1, ax ? (pz - p[1]) / (q[1] - p[1]) : (px - p[0]) / (q[0] - p[0]))), cx = p[0] + (q[0] - p[0]) * t, cz = p[1] + (q[1] - p[1]) * t, d = Math.hypot(px - cx, pz - cz);
+  (floors ? FLG_ : GEO).forEach(g => { if (!floors && onlyGround && g.m.base) return; ['back', 'front', 'left', 'right'].forEach(side => { const [p, q] = sideLine(g, side), ax = p[1] === q[1] ? 0 : 1, t = Math.max(0, Math.min(1, ax ? (pz - p[1]) / (q[1] - p[1]) : (px - p[0]) / (q[0] - p[0]))), cx = p[0] + (q[0] - p[0]) * t, cz = p[1] + (q[1] - p[1]) * t, d = Math.hypot(px - cx, pz - cz);
     if (!best || d < best.d) best = { g, side, d, along: ax ? pz - p[1] : px - p[0], len: ax ? q[1] - p[1] : q[0] - p[0], ax }; }); });
   return best;
 }
@@ -1211,7 +1274,7 @@ function dragObj(e) {
   else if (o.t === 'beam') {
     const g0 = GEO.get(o.mod), p = hitPlane(e.clientX, e.clientY, g0.T); if (!p) return;
     let g = g0; GEO.forEach(gg => { if (p.x >= gg.x0 - 0.1 && p.x <= gg.x1 + 0.1 && p.z >= gg.z0 - 0.1 && p.z <= gg.z1 + 0.1 && Math.abs(gg.T - g0.T) < 3) g = gg; });
-    o.mod = g.m.id; const ax = (o.axis || 'z') === 'z', v = ax ? p.x - g.x0 : p.z - g.z0, lines = (ax ? g.xs.map(x => x - g.x0) : g.zs.map(z => z - g.z0)), mids = lines.slice(1).map((l, i) => (l + lines[i]) / 2);
+    o.mod = g.m.id; const ax = (o.dir || '+z')[1] === 'z', v = ax ? p.x - g.x0 : p.z - g.z0, lines = (ax ? g.xs.map(x => x - g.x0) : g.zs.map(z => z - g.z0)), mids = lines.slice(1).map((l, i) => (l + lines[i]) / 2);
     o.u = snapTo(Math.max(0, Math.min(ax ? g.W : g.D, v)), [...lines, ...mids], 0.15); txt = `${esc(itemName(o))}<small>${LEN(o.u)} m dal bordo${lines.some(l => Math.abs(l - o.u) < 0.01) ? ' · sui montanti' : mids.some(l => Math.abs(l - o.u) < 0.01) ? ' · a metà campata' : ''}</small>`;
   } else if (o.t === 'ballast') {
     const p = hitPlane(e.clientX, e.clientY, 0.5); if (!p) return; const c = [];
@@ -1221,11 +1284,11 @@ function dragObj(e) {
     if (host) o.mod = host.m.id;
     txt = `${esc(itemName(o))}<small>${best ? 'al centro della campata · ' : ''}${esc(mName(modById(o.mod)))}</small>`;
   } else {
-    const p = hitPlane(e.clientX, e.clientY, o.t === 'bracket' ? GEO.get(o.mod).T : 0); if (!p) return;
-    const ns = nearestSide(p.x, p.z, o.t === 'stair' || o.t === 'ballast'); if (!ns) return;
-    o.mod = ns.g.m.id; o.side = ns.side;
+    const fl0 = itemById(o.floor), p = hitPlane(e.clientX, e.clientY, o.t === 'bracket' && fl0 ? fl0.y : 0); if (!p) return;
+    const ns = nearestSide(p.x, p.z, false, true); if (!ns) return;
+    o.floor = ns.g.fl.id; o.side = ns.side;
     if (o.t === 'stair') { const g = ns.g, line = ns.ax ? g.zs.map(z => z - g.z0) : g.xs.map(x => x - g.x0), mids = line.slice(1).map((l, i) => (l + line[i]) / 2); o.pos = snapTo(Math.max(o.w / 2, Math.min(ns.len - o.w / 2, ns.along)), [...mids, o.w / 2, ns.len - o.w / 2], 0.15); }
-    txt = `${esc(itemName(o))}<small>${esc(mName(ns.g.m))} · lato ${SIDES[ns.side]}${o.t === 'stair' ? ' · ' + LEN(o.pos) + ' m' : ''}</small>`;
+    txt = `${esc(itemName(o))}<small>tavole a ${LEN(ns.g.Hs)} m · lato ${SIDES[ns.side]}${o.t === 'stair' ? ' · ' + LEN(o.pos) + ' m' : ''}</small>`;
   }
   rebuild(); bubble.innerHTML = txt; bubble.style.display = 'block'; bubble.style.left = e.clientX + 'px'; bubble.style.top = e.clientY + 'px';
 }
@@ -1266,13 +1329,15 @@ cv.addEventListener('pointermove', e => {
 });
 function endPtr(e) {
   ptrs.delete(e.pointerId); if (!drag) return;
-  if (drag.mode === 'handle' || drag.mode === 'move') { bubble.style.display = 'none'; commit(); }
+  const phase = (m) => { if (!m || m.base) return; const nb = S.mods.find(o => o !== m && !o.base && touching(m, o)); if (nb) { const d = (m.H - nb.H) / 0.5; if (Math.abs(d - Math.round(d)) > 0.01) m.H = r2(nb.H + Math.round(d) * 0.5); } }; // attaccato a un altro: rosette allineate
+  if (drag.mode === 'handle' || drag.mode === 'move') { bubble.style.display = 'none'; phase(drag.m); rebuild(); commit(); }
   else if (drag.mode === 'pdrag') { bubble.style.display = 'none'; if (drag.moved > 8 && drag.pc) addPiece(drag.pc); else if (drag.moved > 8) { pend = null; drawGhost(); } else pieceTap(e.clientX, e.clientY); }
-  else if (drag.mode === 'obj') { bubble.style.display = 'none'; if (drag.started) commit(); else select({ k: drag.ref.k, id: drag.ref.id }); }
+  else if (drag.mode === 'obj') { bubble.style.display = 'none'; if (drag.started) { if (drag.ref.k === 'mod') { phase(modById(drag.ref.id)); rebuild(); } commit(); } else select({ k: drag.ref.k, id: drag.ref.id }); }
   else if (drag.mode === 'orbit' && drag.moved < 6) {
     const hit = pick(e.clientX, e.clientY), gp = hitPlane(e.clientX, e.clientY, 0);
     if (tool === 'select') { if (hit) select(hit.object.userData); else if (selO) { selO = null; rebuild(); } }
     else if (tool === 'piece') pieceTap(e.clientX, e.clientY);
+    else if (tool === 'deck') deckTap(e.clientX, e.clientY, hit);
     else applyTool(hit, gp);
   }
   if (ptrs.size === 0) { drag = null; cv.classList.remove('grabbing'); }
@@ -1291,12 +1356,12 @@ function renderColors() {
   $('colors').querySelectorAll('[data-o]').forEach(i => i.onchange = () => { OWN[i.dataset.o] = i.checked; store.set('pal_own4', OWN); rebuild(); });
 }
 $('colReset').onclick = () => { COL = { ...DEF_COL }; OWN = { ...DEF_OWN }; store.set('pal_colors5', COL); store.set('pal_own4', OWN); renderColors(); rebuild(); };
-$('bNew').onclick = () => { if (!confirm('Ricominciare da un modulo singolo?')) return; S = DEF_STATE(); S.mods[0].cols = [2.07]; S.mods[0].rows = [2.57]; selO = null; commit(); rebuild(); fitView('3d'); };
+$('bNew').onclick = () => { if (!confirm('Ricominciare da un modulo singolo?')) return; S = DEF_STATE(); S.mods[0].cols = [2.07]; S.mods[0].rows = [2.57]; Object.assign(S.items[0], { x1: 2.07, z1: 2.57 }); selO = null; commit(); rebuild(); fitView('3d'); };
 $('bSave').onclick = () => { const B = bounds(); saveJsonFile(JSON.parse(clean()), `palco_${LEN(B.x1 - B.x0)}x${LEN(B.z1 - B.z0)}.json`.replace(/,/g, '-')); };
-$('bOpen').onclick = async () => { const f = await pickFile('.json,application/json'); if (!f) return; try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.mods)) throw 0; S = Object.assign(DEF_STATE(), o); selO = null; commit(); rebuild(); fitView(view, true); } catch (_) { alert('File non valido.'); } };
+$('bOpen').onclick = async () => { const f = await pickFile('.json,application/json'); if (!f) return; try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.mods)) throw 0; S = migrate(Object.assign(DEF_STATE(), o)); selO = null; commit(); rebuild(); fitView(view, true); } catch (_) { alert('File non valido.'); } };
 function snapshot() { handles.forEach(h => h.g.visible = false); overlay.visible = false; $('labels').style.display = 'none'; renderer.render(scene, camera); const url = cv.toDataURL('image/png'); overlay.visible = true; placeHandles(); $('labels').style.display = ''; dirty = true; return url; }
 $('bPng').onclick = () => { const url = snapshot(), B = bounds(), a = document.createElement('a'); a.href = url; a.download = `palco_${LEN(B.x1 - B.x0)}x${LEN(B.z1 - B.z0)}.png`.replace(/,/g, '-'); a.click(); };
-$('bPrint').onclick = () => { const img = snapshot(), B = bounds(); $('print').innerHTML = `<h2 style="margin:0 0 4px">Struttura ${LEN(B.x1 - B.x0)} × ${LEN(B.z1 - B.z0)} m · ${S.mods.length} moduli · ${fm(BOMR.tot, 0)} kg</h2><p style="margin:0 0 10px;color:#555">${S.mods.map(m => `${esc(mName(m))}: ${m.cols.map(LEN).join('+')} × ${m.rows.map(LEN).join('+')} m, ${TOPS[m.top].n.toLowerCase()}, ${m.top === 'none' ? 'cima' : 'piano'} ${LEN(m.H)} m`).join(' · ')}</p><img src="${img}"><div style="margin-top:10px">${$('msgs').innerHTML}</div><table style="margin-top:12px">${$('bom').innerHTML}</table>`; setTimeout(() => print(), 100); };
+$('bPrint').onclick = () => { const img = snapshot(), B = bounds(); $('print').innerHTML = `<h2 style="margin:0 0 4px">Struttura ${LEN(B.x1 - B.x0)} × ${LEN(B.z1 - B.z0)} m · ${S.mods.length} moduli · ${fm(BOMR.tot, 0)} kg</h2><p style="margin:0 0 10px;color:#555">${S.mods.map(m => `${esc(mName(m))}: ${m.cols.map(LEN).join('+')} × ${m.rows.map(LEN).join('+')} m, cima ${LEN(m.H)} m`).join(' · ')}${S.items.filter(i => i.t === 'floor').map(f => ` · ${TOPS[f.kind].n} a ${LEN(f.y + TOPS[f.kind].thk)} m`).join('')}</p><img src="${img}"><div style="margin-top:10px">${$('msgs').innerHTML}</div><table style="margin-top:12px">${$('bom').innerHTML}</table>`; setTimeout(() => print(), 100); };
 function closeSheets() { ['left', 'right'].forEach(id => $(id).classList.add('mclosed')); document.body.classList.remove('sheet'); document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on')); }
 function openSheet(id) { if (!isMobile()) return; closeSheets(); $(id).classList.remove('mclosed'); document.body.classList.add('sheet'); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === id)); }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
