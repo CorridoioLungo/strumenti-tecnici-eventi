@@ -68,6 +68,62 @@
   }
   .print-only { display: none; }
 
+  /* ===== nuova interfaccia ===== */
+  :root { --accent: #ff8a1f; --accent-ink: #1b0f02; --bg: #15171a; --panel: #1b1e22; --panel2: #23272d; --line: #2a2e34; }
+  main#app { max-width: none; padding: 0 0 48px; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .ttl { flex: 1 1 260px; min-width: 0; } .kicker { font-size: 12px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+  .ttl h1 { margin: 0; font-size: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ttl h1 span { font-weight: 400; color: var(--muted); }
+  .sync { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: #1f2a24; color: #7fd6a0; display: none; align-items: center; gap: 6px; } .sync.on { display: inline-flex; }
+  .sync.busy { background: #2b2616; color: #f0c86a; } .sync.err { background: #2b1d1b; color: #ffb3aa; }
+  .tbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tb { height: 40px; padding: 0 14px; background: var(--panel2); color: var(--text); border: 1px solid #3a3f46; } .tb.pri { background: var(--accent); color: var(--accent-ink); border: 0; }
+  .dd { position: relative; display: inline-block; }
+  .menu { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 230px; background: var(--panel2); border: 1px solid #3a3f46; border-radius: 10px; padding: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+  .menu.right { left: auto; right: 0; } .dd.open > .menu { display: flex; flex-direction: column; }
+  .menu button { background: transparent; color: var(--text); text-align: left; font-weight: 500; padding: 9px 12px; border-radius: 6px; white-space: nowrap; } .menu button:hover, .menu button:focus-visible { background: #31363d; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; } .menu .danger-t { color: #ff8d82; }
+  .pop { position: absolute; right: 24px; top: calc(100% + 6px); z-index: 40; width: min(460px, calc(100vw - 32px)); background: var(--panel2); border: 1px solid #3a3f46; border-radius: 12px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+  .popT { font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; } .x { background: transparent; color: var(--muted); padding: 4px 8px; }
+  #gBar input[type=email] { flex: 1 1 200px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  .steps { display: flex; gap: 4px; flex-wrap: wrap; padding: 10px 24px; border-bottom: 1px solid var(--line); }
+  .steps button { height: 40px; background: transparent; color: #c9cdd3; padding: 0 16px; } .steps button span { font-weight: 400; opacity: .75; }
+  .steps button.on { background: var(--accent); color: var(--accent-ink); }
+  .wrap { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px 24px; align-items: flex-start; }
+  .content { flex: 999 1 640px; min-width: 0; } .pane { display: none; } .pane.on { display: block; }
+  .side { flex: 1 1 270px; display: flex; flex-direction: column; gap: 12px; position: sticky; top: 12px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; } .box h2 { margin: 0 0 8px; }
+  #chk div { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 3px 0; } #chk i { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: none; }
+  #chk a { color: var(--accent); cursor: pointer; }
+  .side .mat { columns: 1; font-size: 13px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .tools input[type=search] { flex: 1 1 200px; height: 40px; background: var(--panel); color: var(--text); border: 1px solid #3a3f46; border-radius: 8px; padding: 0 12px; font: inherit; }
+  .presets button { border-radius: 999px; }
+  .tbl table { border-radius: 12px; }
+  #inRows tr:hover td, #outRows tr:hover td { background: #20242a; }
+  .foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; } .add { border-style: dashed; }
+  td .more { width: 32px; height: 32px; padding: 0; background: #2c3138; color: var(--text); opacity: .35; } tr:hover .more, .more:focus-visible, .dd.open .more { opacity: 1; }
+  input.sw { appearance: none; -webkit-appearance: none; width: 40px; height: 22px; border-radius: 999px; background: #3a3f46; position: relative; cursor: pointer; margin: 0; vertical-align: middle; }
+  input.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .12s; } input.sw:checked { background: var(--accent); } input.sw:checked::after { left: 20px; }
+  td select.sbc { font-weight: 600; border: 0; min-width: 76px; }
+  .prcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; } .prc { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; } .prc button { align-self: flex-start; margin-top: 4px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2c3138; color: var(--text); border: 1px solid #3a3f46; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,.4); } .toast:empty { display: none; }
+  @media (max-width: 760px) {
+    .top, .steps, .wrap { padding-left: 12px; padding-right: 12px; } .keys { display: none; }
+    .steps { flex-wrap: nowrap; overflow-x: auto; } .steps button { flex: none; }
+    #inTable thead { display: none; } #inTable, #inTable tbody { display: block; border: 0; background: none; }
+    #inRows tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+    #inRows td { padding: 0; border: 0; background: none !important; min-width: 0; } #inRows td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #inRows td:nth-child(1) { grid-area: 1 / 1; align-self: center; } #inRows td:nth-child(2) { grid-area: 1 / 2 / 2 / 6; } #inRows td:nth-child(12) { grid-area: 1 / 6; justify-self: end; }
+    #inRows td:nth-child(2) input { font-weight: 700; font-size: 16px; }
+    #inRows td:nth-child(3) { grid-area: 2 / 1 / 3 / 5; } #inRows td:nth-child(5) { grid-area: 2 / 5 / 3 / 7; text-align: left !important; }
+    #inRows td:nth-child(6) { grid-area: 3 / 1 / 4 / 3; } #inRows td:nth-child(7) { grid-area: 3 / 3; } #inRows td:nth-child(8) { grid-area: 3 / 4; } #inRows td:nth-child(9) { grid-area: 3 / 5; } #inRows td:nth-child(10) { grid-area: 3 / 6; }
+    #inRows td:nth-child(4) { grid-area: 4 / 1 / 5 / 3; } #inRows td:nth-child(11) { grid-area: 4 / 3 / 5 / 7; }
+    #inRows td input, #inRows td select { width: 100%; min-width: 0 !important; max-width: none !important; }
+    #inRows td input.sw { width: 40px !important; } #inRows td.ctl { width: auto; justify-self: end; } #inRows tr { box-sizing: border-box; width: 100%; } .scroll.tbl { overflow: visible; }
+    .side { position: static; }
+  }
+
   td.num { width: 40px; font: 600 14px ui-monospace, Consolas, monospace; color: var(--muted); }
   td input[type=text] { min-width: 90px; }
   td input.n { width: 58px; min-width: 58px; font-family: ui-monospace, Consolas, monospace; }
@@ -104,10 +160,35 @@
 </style>
 </head>
 <body>
-<main>
-  <h1>Input list e patch list</h1>
-  <p class="sub">Per eventi con mixer di palco e mixer di sala. La patch fisica (stagebox → mixer di palco) la gestisce il palco, che manda i canali alla sala come flussi (gigaACE, Dante, MADI…). La sala li assegna ai suoi canali come vuole. Ne escono tre stampe: input list completa, patch di palco e patch di sala.</p>
-
+<main id="app">
+<header class="top">
+  <div class="ttl"><div class="kicker">Input list · patch</div><h1 id="tTitle">Nuova lista</h1></div>
+  <span class="sync" id="tSync"></span>
+  <div class="tbtns">
+    <button class="tb" id="bShare">Condividi</button>
+    <div class="dd"><button class="tb" data-dd aria-haspopup="true">File ▾</button><div class="menu right">
+      <button id="saveFile">Salva file</button><button id="openFile">Apri file</button><hr>
+      <button id="csvOut">Esporta CSV (per Fogli o Excel)</button><button id="csvIn">Importa CSV</button><hr>
+      <button id="clearAll" class="danger-t">Nuova lista</button></div></div>
+    <div class="dd"><button class="tb pri" data-dd aria-haspopup="true">Stampa ▾</button><div class="menu right">
+      <button id="prAll">Input list completa</button><button id="prMon">Patch palco</button><button id="prFoh">Patch sala</button></div></div>
+  </div>
+  <div class="pop" id="sharePop" hidden>
+    <div class="popT">Condividi la lista <button class="x" id="shareX" aria-label="Chiudi">✕</button></div>
+    <section id="gSec"><div class="bar" id="gBar" style="margin:0"></div><p class="note" id="gNote" style="margin:6px 0 0"></p></section>
+    <p class="note" style="margin:8px 0 0">Facoltativo: senza accesso il tool funziona offline come sempre. Il file sta nel Google Drive di chi lo crea.</p>
+  </div>
+</header>
+<nav class="steps" id="steps" aria-label="Passi">
+  <button data-tab="ev">Evento</button>
+  <button data-tab="sb">Stagebox <span id="cSb"></span></button>
+  <button data-tab="in">Ingressi <span id="cIn"></span></button>
+  <button data-tab="out">Uscite <span id="cOut"></span></button>
+  <button data-tab="pr">Stampa</button>
+</nav>
+<div class="wrap">
+ <div class="content">
+  <section class="pane" data-pane="ev">
   <div class="card">
     <div class="row">
       <label>Evento <input type="text" id="sEvent"></label>
@@ -128,71 +209,7 @@
     </div>
   </div>
 
-  <div class="bar" style="margin-top:14px">
-    <button id="prAll">Stampa input list</button>
-    <button id="prMon" class="ghost">Stampa patch palco</button>
-    <button id="prFoh" class="ghost">Stampa patch sala</button>
-    <button id="saveFile" class="ghost">Salva file</button>
-    <button id="openFile" class="ghost">Apri file</button>
-    <button id="csvOut" class="ghost">Esporta CSV</button>
-    <button id="csvIn" class="ghost">Importa CSV</button>
-    <button id="clearAll" class="ghost">Nuova lista</button>
-    <span class="note" id="msg"></span>
-  </div>
-
-  <section class="sec" id="gSec">
-    <h2>Condivisione con Google Drive <span class="note" style="font-weight:400;text-transform:none;letter-spacing:0">· facoltativa: senza accesso il tool funziona offline come sempre</span></h2>
-    <div class="bar" id="gBar" style="margin:0"></div>
-    <p class="note" id="gNote" style="margin:6px 0 0"></p>
-  </section>
-
-  <section class="sec">
-    <h2>Stagebox</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>Nome</th><th>Modello</th><th>Ingressi</th><th>Uscite</th><th></th></tr></thead>
-      <tbody id="sbRows"></tbody>
-    </table></div>
-    <div class="bar"><button class="ghost small" id="sbAdd">+ Stagebox</button></div>
-  </section>
-
-  <section class="sec">
-    <h2>Ingressi</h2>
-    <div class="presets" style="margin-bottom:8px" id="presets"></div>
-    <div class="scroll"><table>
-      <thead>
-        <tr><th colspan="5"></th><th colspan="3" class="grp g1">Palco</th><th colspan="2" class="grp g2">Sala</th><th colspan="2"></th></tr>
-        <tr><th>#</th><th>Sorgente</th><th>Microfono / DI</th><th>Asta</th><th>48V</th>
-          <th class="g1">Stagebox</th><th class="g1">Socket</th><th class="g1">Ch</th><th class="g2" id="thLink">Flusso</th><th class="g2">Ch</th><th>Note</th><th></th></tr>
-      </thead>
-      <tbody id="inRows"></tbody>
-    </table></div>
-    <div class="bar">
-      <button class="ghost small" id="inAdd">+ Ingresso</button>
-      <span class="note">Riempi in automatico:</span>
-      <button class="ghost small" id="aSock">Socket in ordine</button>
-      <button class="ghost small" id="aMon">Ch palco in ordine</button>
-      <button class="ghost small" id="aLink">Flussi = ch palco</button>
-      <button class="ghost small" id="aFoh">Ch sala = flussi</button>
-    </div>
-    <p class="note" style="margin:0">Il pulsante <b style="color:var(--accent)">↧</b> su una riga riempie la riga sotto con gli stessi stagebox e i numeri successivi (socket, ch palco, flusso, ch sala). Se la riga sotto non c'è, la crea.</p>
-    <div class="warnbox" id="inWarn"></div>
-  </section>
-
-  <section class="sec">
-    <h2>Uscite</h2>
-    <div class="scroll"><table>
-      <thead><tr><th>#</th><th>Mixer</th><th>Mix / nome</th><th>Tipo</th><th>Stagebox</th><th>Socket</th><th>Note</th><th></th></tr></thead>
-      <tbody id="outRows"></tbody>
-    </table></div>
-    <div class="bar"><button class="ghost small" id="outAdd">+ Uscita</button><button class="ghost small" id="aOut">Socket uscite in ordine</button></div>
-    <div class="warnbox" id="outWarn"></div>
-  </section>
-
-  <section class="sec">
-    <h2>Materiale da caricare</h2>
-    <div class="mat" id="mat"></div>
-  </section>
-
+  <p class="note">Per eventi con mixer di palco e mixer di sala: la patch fisica (stagebox → mixer di palco) la fa il palco, che manda i canali alla sala come flussi (gigaACE, Dante, MADI…); la sala li assegna ai suoi canali come vuole.</p>
   <details>
     <summary>Come funziona con due Allen &amp; Heath dLive (S5000)</summary>
     <ul>
@@ -203,6 +220,58 @@
       <li>La stessa logica vale per Dante, MADI e gli altri collegamenti: cambia solo il nome nella colonna Flusso.</li>
     </ul>
   </details>
+  </section>
+
+  <section class="pane" data-pane="sb">
+    <div class="scroll"><table>
+      <thead><tr><th>Nome</th><th>Modello</th><th>Ingressi</th><th>Uscite</th><th></th></tr></thead>
+      <tbody id="sbRows"></tbody>
+    </table></div>
+    <div class="bar"><button class="ghost small" id="sbAdd">+ Stagebox</button></div>
+  </section>
+
+  <section class="pane" data-pane="in">
+    <div class="tools">
+      <input type="search" id="qIn" placeholder="Cerca un canale…" aria-label="Cerca un canale">
+      <div class="presets" id="presets"></div>
+      <div class="dd"><button class="ghost small" data-dd>Riempi in automatico ▾</button><div class="menu right">
+        <button id="aSock">Socket in ordine (stagebox dopo stagebox)</button><button id="aMon">Ch palco in ordine</button><button id="aLink">Flussi = ch palco</button><button id="aFoh">Ch sala = flussi</button></div></div>
+    </div>
+    <div class="scroll tbl"><table id="inTable">
+      <thead>
+        <tr><th colspan="5"></th><th colspan="3" class="grp g1">Palco</th><th colspan="2" class="grp g2">Sala</th><th colspan="2"></th></tr>
+        <tr><th>Ch</th><th>Sorgente</th><th>Microfono / DI</th><th>Asta</th><th>48V</th>
+          <th class="g1">Stagebox</th><th class="g1">Socket</th><th class="g1">Ch</th><th class="g2" id="thLink">Flusso</th><th class="g2">Ch</th><th>Note</th><th></th></tr>
+      </thead>
+      <tbody id="inRows"></tbody>
+    </table></div>
+    <div class="foot"><button class="ghost small add" id="inAdd">+ Ingresso</button><span class="note keys">Invio: stessa colonna, riga sotto · Ctrl+D: riga sotto con i numeri successivi · ⋯ per spostare, duplicare, eliminare</span></div>
+    <div class="hide" id="inWarn"></div>
+  </section>
+
+  <section class="pane" data-pane="out">
+    <div class="scroll tbl"><table>
+      <thead><tr><th>#</th><th>Mixer</th><th>Mix / nome</th><th>Tipo</th><th>Stagebox</th><th>Socket</th><th>Note</th><th></th></tr></thead>
+      <tbody id="outRows"></tbody>
+    </table></div>
+    <div class="foot"><button class="ghost small add" id="outAdd">+ Uscita</button><button class="ghost small" id="aOut">Socket uscite in ordine</button></div>
+    <div class="hide" id="outWarn"></div>
+  </section>
+
+  <section class="pane" data-pane="pr">
+    <div class="prcards">
+      <div class="prc"><b>Input list completa</b><span class="note">Tutti gli ingressi con microfoni, aste, 48V e patch, le uscite e il materiale.</span><button data-pr="all">Stampa</button></div>
+      <div class="prc"><b>Patch palco</b><span class="note">In ordine di stagebox e socket, con canale di palco e flusso verso la sala.</span><button data-pr="mon">Stampa</button></div>
+      <div class="prc"><b>Patch sala</b><span class="note">In ordine di canale di sala, con il flusso in arrivo.</span><button data-pr="foh">Stampa</button></div>
+    </div>
+  </section>
+ </div>
+ <aside class="side">
+   <section class="box"><h2>Controlli</h2><div id="chk"></div></section>
+   <section class="box"><h2>Materiale da caricare</h2><div class="mat" id="mat"></div></section>
+ </aside>
+</div>
+<div id="msg" class="toast" role="status"></div>
 </main>
 <div id="printArea"></div>
 <script>
@@ -374,8 +443,8 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 function ensureIds(d) { ['sb', 'ins', 'outs'].forEach(k => (d[k] || []).forEach(r => { if (!r._id) r._id = rid(); })); return d; }
 const save = () => { ensureIds(D); store.set('il_data', D); syncDirty(); };
 const SHOW = { sEvent: 'event', sDate: 'date', sVenue: 'venue', sMon: 'mon', sMonEng: 'monEng', sFoh: 'foh', sFohEng: 'fohEng', sLink: 'link', sLinkCh: 'linkCh', sNotes: 'notes' };
-function loadShow() { for (const [id, k] of Object.entries(SHOW)) $(id).value = D.show[k] ?? ''; $('thLink').textContent = D.show.link === 'Split analogico' ? 'Split' : D.show.link; }
-for (const [id, k] of Object.entries(SHOW)) $(id).addEventListener('input', () => { D.show[k] = $(id).value; save(); if (k === 'link') loadShow(); if (k === 'linkCh') checkAll(); });
+function loadShow() { setTitle(); for (const [id, k] of Object.entries(SHOW)) $(id).value = D.show[k] ?? ''; $('thLink').textContent = D.show.link === 'Split analogico' ? 'Split' : D.show.link; }
+for (const [id, k] of Object.entries(SHOW)) $(id).addEventListener('input', () => { D.show[k] = $(id).value; save(); setTitle(); if (k === 'link') loadShow(); if (k === 'linkCh') checkAll(); });
 
 // ---------- preset ----------
 const PRESETS = {
@@ -415,11 +484,44 @@ function fillFrom(prev, r) {
   r.chMon = inc(prev.chMon); r.link = inc(prev.link); r.chFoh = inc(prev.chFoh);
 }
 
+// ---------- interfaccia: passi, menu, titolo ----------
+let TAB = store.get('il_tab', null);
+function setTab(t) { TAB = t; store.set('il_tab', t); document.querySelectorAll('#steps [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t)); }
+$('steps').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+document.addEventListener('click', e => { // menu a tendina: uno aperto alla volta, si chiudono cliccando fuori o su una voce
+  const t = e.target.closest('[data-dd]'), open = document.querySelector('.dd.open');
+  if (t) { const d = t.parentElement, was = d.classList.contains('open'); if (open) open.classList.remove('open'); if (!was) { d.classList.add('open');
+    const m = d.querySelector('.menu'); if (d.closest('.tbl')) { const r = t.getBoundingClientRect(), h = m.offsetHeight; Object.assign(m.style, { position: 'fixed', left: 'auto', right: (innerWidth - r.right) + 'px', top: (r.bottom + h + 8 > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px' }); } } return; }
+  if (open && (!e.target.closest('.menu') || e.target.closest('.menu button'))) open.classList.remove('open');
+  if (!$('sharePop').hidden && !e.target.closest('#sharePop') && !e.target.closest('#bShare')) $('sharePop').hidden = true;
+});
+addEventListener('scroll', () => { const o = document.querySelector('.tbl .dd.open'); if (o) o.classList.remove('open'); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = document.querySelector('.dd.open'); if (o) o.classList.remove('open'); $('sharePop').hidden = true; } });
+$('bShare').addEventListener('click', () => { $('sharePop').hidden = !$('sharePop').hidden; });
+$('shareX').addEventListener('click', () => { $('sharePop').hidden = true; });
+document.querySelectorAll('[data-pr]').forEach(b => b.addEventListener('click', () => doPrint(b.dataset.pr)));
+function setTitle() { const s = D.show, d = s.date ? new Date(s.date + 'T12:00').toLocaleDateString('it', { day: 'numeric', month: 'short' }) : ''; $('tTitle').innerHTML = `${esc(s.event || 'Nuova lista')}${[d, s.venue].filter(Boolean).length ? ` <span>· ${[d, s.venue].filter(Boolean).map(esc).join(' · ')}</span>` : ''}`; document.title = (s.event ? s.event + ' · ' : '') + 'Input list'; }
+function counts() { $('cSb').textContent = D.sb.length || ''; $('cIn').textContent = D.ins.length || ''; $('cOut').textContent = D.outs.length || ''; }
+let msgT = null; new MutationObserver(() => { clearTimeout(msgT); if ($('msg').textContent) msgT = setTimeout(() => { $('msg').textContent = ''; }, 5000); }).observe($('msg'), { childList: true, characterData: true, subtree: true });
+// colore per stagebox (stessa etichetta = stesso colore)
+const SBC = [['#3d2a14', '#ffb46b'], ['#203a5c', '#8fc2ff'], ['#1f3a2a', '#7fd6a0'], ['#3a2140', '#e2a3f0'], ['#3a3416', '#f0d36a'], ['#3a1f22', '#ff9a90']];
+const sbStyle = (v) => { const k = D.sb.findIndex(s => s.name === v); if (k < 0) return 'background:var(--bg);color:var(--text)'; const [b, f] = SBC[k % SBC.length]; return `background:${b};color:${f}`; };
+// ricerca
+function applyFilter() { const q = $('qIn').value.trim().toLowerCase(); [...$('inRows').children].forEach((tr, i) => { const r = D.ins[i]; tr.style.display = !q || [r.src, r.mic, r.notes, r.sb].some(v => String(v || '').toLowerCase().includes(q)) ? '' : 'none'; }); }
+$('qIn').addEventListener('input', applyFilter);
+// tastiera nella tabella ingressi: Invio = stessa colonna riga sotto, Ctrl+D = riempi la riga sotto
+$('inRows').addEventListener('keydown', e => {
+  const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.k) return; const i = [...$('inRows').children].indexOf(tr), k = el.dataset.k;
+  const focusAt = (j) => { const row = $('inRows').children[j]; const f = row && row.querySelector(`[data-k="${k}"]`); if (f) { f.focus(); f.select && f.select(); } };
+  if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); if (i === D.ins.length - 1) { const r = newIn(); fillFrom(D.ins[i], r); D.ins.push(r); save(); renderIns(); renderMat(); } focusAt(i + 1); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); if (!D.ins[i + 1]) D.ins.push(newIn()); fillFrom(D.ins[i], D.ins[i + 1]); save(); renderIns(); renderMat(); focusAt(i + 1); }
+});
+
 // ---------- tabelle ----------
-const td = (inner, cls = '') => `<td class="${cls}">${inner}</td>`;
+const td = (inner, cls = '', l = '') => `<td class="${cls}"${l ? ` data-l="${l}"` : ''}>${inner}</td>`;
 const inp = (k, v, cls = '', extra = '') => `<input type="text" data-k="${k}" value="${esc(v)}" class="${cls}" ${extra}>`;
-const sbSel = (v) => `<select data-k="sb"><option value=""></option>${D.sb.map(s => `<option ${s.name === v ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`;
-const CTL = (fill) => `<td class="ctl">${fill ? '<button class="ghost fill" data-a="fill" title="Riempi la riga sotto con i numeri successivi">↧</button>' : ''}<button class="ghost" data-a="up" title="Su">↑</button><button class="ghost" data-a="down" title="Giù">↓</button><button class="ghost" data-a="dup" title="Duplica">⧉</button><button class="ghost" data-a="del" title="Elimina">✕</button></td>`;
+const sbSel = (v) => `<select data-k="sb" class="sbc" style="${sbStyle(v)}"><option value=""></option>${D.sb.map(s => `<option ${s.name === v ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`;
+const CTL = (fill) => `<td class="ctl"><div class="dd"><button class="more" data-dd aria-label="Azioni della riga">⋯</button><div class="menu right">${fill ? '<button data-a="fill">↧ Riempi la riga sotto (numeri successivi)</button>' : ''}<button data-a="up">↑ Sposta su</button><button data-a="down">↓ Sposta giù</button><button data-a="dup">⧉ Duplica</button><hr><button data-a="del" class="danger-t">✕ Elimina</button></div></div></td>`;
 
 function bindRow(tr, obj, list, i, rerender) {
   tr.querySelectorAll('[data-k]').forEach(el => {
@@ -431,7 +533,7 @@ function bindRow(tr, obj, list, i, rerender) {
         if (t == null || !t.trim()) { el.value = obj.mic || ''; return; }
         v = t.trim(); obj.mic = v; save(); keepFocus(rerender); renderMat(); return;
       }
-      obj[el.dataset.k] = v;
+      obj[el.dataset.k] = v; if (el.dataset.k === 'sb') el.style.cssText = sbStyle(v);
       if (el.dataset.k === 'mic' && v && PH_AUTO.test(v) && !obj.ph) { obj.ph = true; const c = tr.querySelector('[data-k=ph]'); if (c) c.checked = true; }
       save(); checkAll(); if (['mic', 'stand', 'ph', 'type'].includes(el.dataset.k)) renderMat();
     });
@@ -450,7 +552,7 @@ function bindRow(tr, obj, list, i, rerender) {
     if (a === 'del') list.splice(i, 1);
     if (a === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
     if (a === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
-    if (a === 'dup') list.splice(i + 1, 0, { ...list[i] });
+    if (a === 'dup') list.splice(i + 1, 0, { ...list[i], _id: rid() });
     save(); rerender(); renderMat();
   }));
 }
@@ -478,15 +580,15 @@ function renderIns() {
   $('inRows').innerHTML = '';
   D.ins.forEach((r, i) => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="num">${i + 1}</td>` + td(inp('src', r.src)) + td(micSelect(r.mic)) + td(inp('stand', r.stand, '', 'list="stands" style="min-width:70px"'))
-      + `<td style="text-align:center"><input type="checkbox" data-k="ph" ${r.ph ? 'checked' : ''}></td>`
-      + td(sbSel(r.sb), 'g1') + td(inp('sbIn', r.sbIn, 'n', 'inputmode="numeric"'), 'g1') + td(inp('chMon', r.chMon, 'n', 'inputmode="numeric"'), 'g1')
-      + td(inp('link', r.link, 'n', 'inputmode="numeric"'), 'g2') + td(inp('chFoh', r.chFoh, 'n', 'inputmode="numeric"'), 'g2')
-      + td(inp('notes', r.notes)) + CTL(true);
+    tr.innerHTML = `<td class="num">${i + 1}</td>` + td(inp('src', r.src, '', 'placeholder="Sorgente"')) + td(micSelect(r.mic)) + td(inp('stand', r.stand, '', 'list="stands" style="min-width:70px"'), '', 'Asta')
+      + `<td style="text-align:center" data-l="48V"><input type="checkbox" class="sw" data-k="ph" aria-label="48V" ${r.ph ? 'checked' : ''}></td>`
+      + td(sbSel(r.sb), 'g1', 'Stagebox') + td(inp('sbIn', r.sbIn, 'n', 'inputmode="numeric"'), 'g1', 'Socket') + td(inp('chMon', r.chMon, 'n', 'inputmode="numeric"'), 'g1', 'Ch palco')
+      + td(inp('link', r.link, 'n', 'inputmode="numeric"'), 'g2', esc(D.show.link)) + td(inp('chFoh', r.chFoh, 'n', 'inputmode="numeric"'), 'g2', 'Ch sala')
+      + td(inp('notes', r.notes), '', 'Note') + CTL(true);
     bindRow(tr, r, D.ins, i, renderIns);
     $('inRows').appendChild(tr);
   });
-  checkAll();
+  checkAll(); applyFilter(); counts();
 }
 function renderOuts() {
   $('outRows').innerHTML = '';
@@ -497,7 +599,7 @@ function renderOuts() {
     bindRow(tr, r, D.outs, i, renderOuts);
     $('outRows').appendChild(tr);
   });
-  checkAll();
+  checkAll(); counts();
 }
 
 // ---------- controlli ----------
@@ -533,6 +635,13 @@ function checkAll() {
   });
   [...$('outRows').children].forEach((tr, i) => { const el = tr.querySelector('[data-k=sbOut]'); el && el.classList.toggle('bad', om.has(i)); });
   $('outWarn').innerHTML = [...new Set(ow)].map(w => `<div>⚠ ${esc(w)}</div>`).join('');
+  // pannello Controlli: errori con «Vai» alla riga, poi lo stato degli stagebox
+  const go = (t) => { const m = t.match(/righe? (\d+)/i) || t.match(/Riga (\d+)/); return m ? +m[1] - 1 : -1; };
+  const items = [...new Set(warn)].map(t => ['#e06a5f', t, 'in', go(t)]).concat([...new Set(ow)].map(t => ['#e06a5f', t, 'out', go(t)]));
+  const use = D.sb.map(s => `${esc(s.name)} ${D.ins.filter(r => r.sb === s.name).length}/${s.ins} in · ${D.outs.filter(r => r.sb === s.name).length}/${s.outs} out`).join(' · ');
+  $('chk').innerHTML = (items.length ? items.slice(0, 14).map(([c, t, tab, i], k) => `<div><i style="background:${c}"></i><span>${esc(t)}${i >= 0 ? ` <a data-go="${tab}|${i}">Vai</a>` : ''}</span></div>`).join('') : '<div><i style="background:#3fbf6a"></i><span>Nessun problema: socket, canali e flussi tornano.</span></div>')
+    + (use ? `<div><i style="background:#9aa1ab"></i><span>${use}</span></div>` : '');
+  $('chk').querySelectorAll('[data-go]').forEach(a => a.onclick = () => { const [tab, i] = a.dataset.go.split('|'); setTab(tab); $('qIn').value = ''; applyFilter(); const row = $(tab === 'in' ? 'inRows' : 'outRows').children[+i]; if (row) { row.scrollIntoView({ block: 'center' }); const f = row.querySelector('.bad') || row.querySelector('[data-k]'); f && f.focus(); } });
 }
 
 // ---------- riempimenti automatici ----------
@@ -748,6 +857,10 @@ function gRender() {
   if (bar.innerHTML !== h) bar.innerHTML = h;
   const em2 = $('gEmail'); if (em2 && em2 !== em) { em2.value = emV; if (emF) { em2.focus(); try { em2.setSelectionRange(...emS); } catch (e) { } } }
   note.innerHTML = (gErr ? `<span style="color:var(--err)">${esc(gErr)}</span> ` : '') + n;
+  const chip = $('tSync'), lab = !SY.id ? (tokOk() ? 'Collegato a Google' : '') : !tokOk() ? 'Drive: riconnetti' : ({ ok: 'Sincronizzata', busy: 'Sincronizzo…', wait: 'Modifiche in arrivo', err: 'Errore di sincronizzazione', auth: 'Accesso scaduto' }[gState] || 'Collegata');
+  chip.className = 'sync' + (lab ? ' on' : '') + (gState === 'busy' || gState === 'wait' ? ' busy' : (gState === 'err' || gState === 'auth' || (SY.id && !tokOk())) ? ' err' : '');
+  chip.innerHTML = lab ? `<span class="gdot ${gState === 'ok' ? 'ok' : gState === 'err' || gState === 'auth' ? 'err' : 'busy'}"></span>${esc(lab)}${SY.id && gWho ? ` · ultima modifica: ${esc(gWho)}` : ''}` : '';
+  if (SY.id) $('bShare').textContent = 'Condiviso'; else $('bShare').textContent = 'Condividi';
   const on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
   on('gIn', gAct(async () => { await signIn(); if (gOpenId && gOpenId !== SY.id) { const d = await gPicker(gOpenId); if (d && confirm('Aprire la lista condivisa? Quella su questo dispositivo viene sostituita (se ti serve, prima salvala in un file).')) await gLink(d.id, d.name); history.replaceState(null, '', location.pathname); } else if (SY.id) gStart(); }));
   on('gNew', gAct(async () => { await gCreate(); }));
@@ -758,7 +871,7 @@ function gRender() {
 }
 window.addEventListener('online', () => SY.id && gSync());
 ensureIds(D); gRender();
-loadShow(); renderAll();
+loadShow(); renderAll(); setTab(TAB || (D.ins.length ? 'in' : 'ev'));
 </script>
 <datalist id="stands"><option>Alta</option><option>Bassa</option><option>Clip</option><option>Da tavolo</option><option>Nessuna</option></datalist>
 <datalist id="outTypes"><option>Wedge</option><option>In-ear stereo</option><option>In-ear mono</option><option>Sidefill</option><option>Drum fill</option><option>PA L/R</option><option>Sub</option><option>Front fill</option><option>Ritardo</option><option>Registrazione</option><option>Streaming</option></datalist>
