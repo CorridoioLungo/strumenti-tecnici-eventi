@@ -743,12 +743,16 @@ function gRender() {
     if (gPerms === null) gLoadPerms();
     n = gPerms && gPerms.length ? 'Accesso: ' + gPerms.map(p => `${esc(p.displayName || p.emailAddress || '')} (${p.role === 'owner' ? 'proprietario' : p.role === 'writer' ? 'modifica' : 'lettura'})`).join(' · ') : '';
   }
-  bar.innerHTML = h; note.innerHTML = (gErr ? `<span style="color:var(--err)">${esc(gErr)}</span> ` : '') + n;
+  // il riquadro si ridisegna a ogni sincronizzazione: tengo quello che stai scrivendo nel campo email
+  const em = $('gEmail'), emV = em ? em.value : '', emF = em && document.activeElement === em, emS = emF ? [em.selectionStart, em.selectionEnd] : null;
+  if (bar.innerHTML !== h) bar.innerHTML = h;
+  const em2 = $('gEmail'); if (em2 && em2 !== em) { em2.value = emV; if (emF) { em2.focus(); try { em2.setSelectionRange(...emS); } catch (e) { } } }
+  note.innerHTML = (gErr ? `<span style="color:var(--err)">${esc(gErr)}</span> ` : '') + n;
   const on = (id, fn) => { if ($(id)) $(id).onclick = fn; };
   on('gIn', gAct(async () => { await signIn(); if (gOpenId && gOpenId !== SY.id) { const d = await gPicker(gOpenId); if (d && confirm('Aprire la lista condivisa? Quella su questo dispositivo viene sostituita (se ti serve, prima salvala in un file).')) await gLink(d.id, d.name); history.replaceState(null, '', location.pathname); } else if (SY.id) gStart(); }));
   on('gNew', gAct(async () => { await gCreate(); }));
   on('gOpen', gAct(async () => { const d = await gPicker(); if (d && confirm('Aprire questa lista? Quella su questo dispositivo viene sostituita (se ti serve, prima salvala in un file).')) await gLink(d.id, d.name); }));
-  on('gShare', gAct(async () => { const e = $('gEmail').value.trim(); if (!/^\S+@\S+\.\S+$/.test(e)) throw new Error('Scrivi un\'email valida.'); await gShare(e); $('msg').textContent = `Invito mandato a ${e}: riceve un'email con il link per aprire la lista.`; }));
+  on('gShare', gAct(async () => { const e = $('gEmail').value.trim(); if (!/^\S+@\S+\.\S+$/.test(e)) throw new Error('Scrivi un\'email valida.'); await gShare(e); $('gEmail').value = ''; $('msg').textContent = `Invito mandato a ${e}: riceve un'email con il link per aprire la lista.`; }));
   on('gUnlink', () => { if (!confirm('Scollegare la lista dal Drive? La lista resta su questo dispositivo, il file su Drive non viene cancellato.')) return; Object.assign(SY, { id: null, name: '', ver: null, base: null }); saveSY(); clearInterval(gTimer); gPerms = null; gWho = null; gRender(); });
   on('gOut', () => { try { google.accounts.oauth2.revoke(gTok); } catch (e) { } gTok = null; gUser = null; gRender(); });
 }
