@@ -21,6 +21,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .lbl.tot { background: var(--acc); color: #1b0f02; border-color: transparent; pointer-events: none; font-size: 13px; }
 .lbl.h { background: rgba(63,182,168,.92); color: #04201c; pointer-events: none; }
 .lbl.kg { background: #c0392b; border-color: transparent; }
+.lbl.ft { background: #ff8a1f; color: #1b0f02; border-color: transparent; font-size: 11px; } .lbl.ftb { background: #2f7bd6; color: #fff; border-color: transparent; font-size: 11px; }
+.lbl.tr { background: #6b5a45; border-color: transparent; color: #fff; }
+.lbl.ms { background: #2f9bff; border-color: transparent; color: #fff; } .lbl.ms small { opacity: .85; font-weight: 500; margin-left: 4px; }
 .lbl.nm { background: rgba(15,16,18,.6); font-weight: 500; font-size: 11px; }
 .lbl.sel { outline: 2px solid var(--acc); }
 .panel { position: absolute; background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
@@ -72,6 +75,7 @@ td.n, th.n { text-align: right; font-family: var(--mono); white-space: nowrap; }
 tr.g td { color: var(--acc2); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding-top: 10px; }
 tr.tot td { font-weight: 700; border-bottom: 0; }
 td input { padding: 4px 6px !important; }
+#bom label.bchk { display: block; cursor: pointer; margin: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; } #bom .bchk input { display: inline-block; width: 14px; height: 14px; min-height: 0; margin: 0 7px 0 0; padding: 0; vertical-align: -2px; accent-color: var(--acc); } #bom tr.on td { background: rgba(255,138,31,.10); } tr.fbar td { background: rgba(255,138,31,.14); color: var(--acc); font-size: 12px; } tr.fbar button { margin-left: 6px; }
 .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; border: 1px solid rgba(255,255,255,.45); margin-right: 5px; vertical-align: -1px; }
 .note { font-size: 11px; color: var(--muted); }
 .lenwrap { display: flex; gap: 6px; align-items: center; } .lsw { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.5); flex: none; }
@@ -108,6 +112,7 @@ td input { padding: 4px 6px !important; }
   #app { display: none; } #print { display: block; color: #000; background: #fff; }
   html, body { overflow: visible; height: auto; background: #fff; }
   #print img { width: 100%; border: 1px solid #ccc; border-radius: 6px; }
+  #print .bchk input, #print tr.fbar { display: none; } #print tr.on td { background: none; }
   #print td, #print th { border-bottom: 1px solid #ddd; color: #000; } #print tr.g td { color: #b85a00; }
   #print th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; border-bottom: 2px solid #000; } #print th.n { text-align: right; }
   #print .msg { color: #000 !important; background: #fff !important; border: 1px solid #bbb; border-left: 5px solid #888; border-radius: 4px; font-size: 12px; padding: 5px 9px; margin-bottom: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -122,7 +127,7 @@ td input { padding: 4px 6px !important; }
   <canvas id="cv"></canvas>
   <div id="labels"></div>
   <div id="bubble"></div>
-  <div id="hint">Scegli uno strumento in alto e tocca il palco · trascina il vuoto per girare la vista</div>
+  <div id="hint">Scegli uno strumento in alto e tocca il palco · trascina il vuoto per girare la vista · rotella: zoom dove punti · tasto destro o Shift: sposta · Ctrl + trascina: su e giù</div>
 
   <div id="top">
     <div class="brand">
@@ -311,6 +316,7 @@ const OLEDGER = { '0.73': [2.9, '2601.073'], '1.09': [4.0, '2601.109'], '1.57': 
 const UREINF = { '1.57': [9.4, '2618.157'], '2.07': [12.7, '2618.207'], '2.57': [15.7, '2618.257'], '3.07': [19.0, '2618.307'] };
 const DIAG = { '0.73': [7.1, '2683.073'], '1.09': [7.6, '2683.109'], '1.57': [8.2, '2683.157'], '2.07': [9.2, '2683.207'], '2.57': [10.0, '2683.257'], '3.07': [11.1, '2683.307'] };
 const TOE = { '0.73': [1.8, '2644.073'], '1.09': [2.5, '2644.109'], '1.57': [3.4, '2644.157'], '2.07': [4.4, '2644.207'], '2.57': [5.4, '2644.257'], '3.07': [6.3, '2644.307'] };
+const BOARD = 0.018; // tavoletta in legno sotto la basetta
 const JACK = { 60: { kg: 3.6, code: '4001.060', travel: 0.41 }, 80: { kg: 4.9, code: '4002.080', travel: 0.55 } };
 const COLLAR = { kg: 1.41, code: '2602.000' };
 const EVDECKS = [[0.86, 2.07, 30.21, '5402.202'], [0.86, 2.57, 36.68, '5402.204'], [1.00, 2.00, 32.52, '5402.206'], [1.04, 2.07, 34.27, '5402.209']];
@@ -379,14 +385,10 @@ let tool = 'select';
 
 // =============== geometria ===============
 function standFor(R) {
-  for (const jack of [60, 80]) {
-    const t = JACK[jack].travel;
-    for (let n = Math.floor((R - 0.29) / 0.5); n >= 0; n--) {
-      const e = R - 0.24 - n * 0.5;
-      if (e >= 0.05 && e <= t + 1e-9) return { jack, ext: e, n, ok: true };
-    }
-  }
-  return { ok: false, n: 0, ext: 0.1, jack: 60 };
+  // in magazzino solo basette da 60 (vite 5…41 cm) + fino a 3 tavolette da 18 mm sotto
+  const t = JACK[60].travel + 3 * BOARD;
+  for (let n = Math.floor((R - 0.29) / 0.5); n >= 0; n--) { const e = R - 0.24 - n * 0.5; if (e >= 0.05 && e <= t + 1e-9) return { jack: 60, ext: e, n, ok: true }; }
+  const n = Math.max(0, Math.floor((R - 0.29) / 0.5)), e = R - 0.24 - n * 0.5; return { jack: 60, ext: e, n, ok: e >= 0.05 };
 }
 function edgesOf(arr, o) { const e = [o]; arr.forEach(v => e.push(r2(e[e.length - 1] + v))); return e; }
 function geo(m) {
@@ -438,15 +440,26 @@ scene.background = new THREE.Color('#2b2f35'); scene.fog = new THREE.Fog('#2b2f3
 const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
 scene.add(new THREE.HemisphereLight(0xe8eef5, 0x40454c, 1.9));
 const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
+let TERR = null, FEET = [];
+const footTxt = (f) => `${f.nc ? 'senza bicch. · ' : ''}${f.low.length ? f.low.map(HN).join('+') : (f.nc ? '' : 'bicchiere')}${f.nb !== 1 ? ` · ${f.nb} tav.` : ''}`; // terreno: bilineare sui 4 angoli della pianta dei moduli a terra
+function groundAt(x, z) { if (!TERR) return 0; const u = Math.max(-0.5, Math.min(1.5, (x - TERR.x0) / ((TERR.x1 - TERR.x0) || 1))), v = Math.max(-0.5, Math.min(1.5, (z - TERR.z0) / ((TERR.z1 - TERR.z0) || 1))), c = TERR.c; return Math.min(0, c[0] * (1 - u) * (1 - v) + c[1] * u * (1 - v) + c[2] * (1 - u) * v + c[3] * u * v); }
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ color: '#50555d', roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const grid = new THREE.GridHelper(100, 100, '#6a7079', '#5a5f67'); grid.position.y = 0.002; scene.add(grid);
+let PEND = []; const BOMF = new Set(); // pezzi disegnati in attesa della riga di distinta · righe di distinta da mostrare (il resto è fantasma)
 class Pool {
   constructor(geo, mat) { this.geo = geo; this.mat = mat; this.cap = 0; this.mesh = null; this.items = []; this.grow(1024); }
   grow(cap) { if (this.mesh) { scene.remove(this.mesh); this.mesh.dispose(); } this.cap = cap; this.mesh = new THREE.InstancedMesh(this.geo, this.mat, cap); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.setColorAt(0, new THREE.Color()); scene.add(this.mesh); }
   reset() { this.items = []; }
-  push(m, c) { this.items.push([m.clone(), c]); }
-  commit() { if (this.items.length > this.cap) this.grow(Math.ceil(this.items.length * 1.5)); const col = new THREE.Color(); this.items.forEach(([m, c], k) => { this.mesh.setMatrixAt(k, m); this.mesh.setColorAt(k, col.set(c)); }); this.mesh.count = this.items.length; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true; }
+  push(m, c) { const it = [m.clone(), c, null]; this.items.push(it); PEND.push(it); }
+  commit() {
+    if (this.items.length > this.cap) this.grow(Math.ceil(this.items.length * 1.5)); const col = new THREE.Color(), F = BOMF.size ? BOMF : null;
+    if (F && !this.gmesh) { this.gmat = this.mat.clone(); Object.assign(this.gmat, { transparent: true, opacity: 0.1, depthWrite: false }); this.gcap = 0; }
+    if (F && this.gcap < this.items.length) { if (this.gmesh) { scene.remove(this.gmesh); this.gmesh.dispose(); } this.gcap = Math.ceil(this.items.length * 1.5); this.gmesh = new THREE.InstancedMesh(this.geo, this.gmat, this.gcap); this.gmesh.frustumCulled = false; this.gmesh.setColorAt(0, col); this.gmesh.renderOrder = 2; scene.add(this.gmesh); }
+    let a = 0, g = 0; this.items.forEach(([m, c, t]) => { if (!F || F.has(t)) { this.mesh.setMatrixAt(a, m); this.mesh.setColorAt(a++, col.set(c)); } else { this.gmesh.setMatrixAt(g, m); this.gmesh.setColorAt(g++, col.set(c)); } });
+    this.mesh.count = a; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    if (this.gmesh) { this.gmesh.count = g; this.gmesh.instanceMatrix.needsUpdate = true; if (this.gmesh.instanceColor) this.gmesh.instanceColor.needsUpdate = true; }
+  }
 }
 const metal = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.35, roughness: 0.5 });
 const flat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.0, roughness: 0.85 });
@@ -463,7 +476,7 @@ function box(pool, cx, cy, cz, sx, sy, sz, c, rotY) { if (CUT < Infinity && cy -
 const badMat = new THREE.MeshBasicMaterial({ color: '#ff5e4e', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
 const selMat = new THREE.MeshBasicMaterial({ color: '#ff8a1f', transparent: true, opacity: 0.16, depthWrite: false });
 const selEdge = new THREE.LineBasicMaterial({ color: '#ff8a1f' });
-const overlay = new THREE.Group(); scene.add(overlay);
+const overlay = new THREE.Group(); scene.add(overlay); const markG = new THREE.Group(); scene.add(markG); // segni che restano anche nelle immagini (piedi senza bicchiere)
 const pickG = new THREE.Group(); scene.add(pickG); const pickMat = new THREE.MeshBasicMaterial({ visible: false });
 const plane = (x0, z0, x1, z1, y, mat) => { if (CUT < Infinity) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); overlay.add(m); };
 function pickBox(x0, y0, z0, x1, y1, z1, ref) { const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.05, x1 - x0), Math.max(0.05, y1 - y0), Math.max(0.05, z1 - z0)), pickMat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.userData = ref; pickG.add(m); return m; }
@@ -501,17 +514,18 @@ function rebuild() {
     const lv = [...ys].sort((a, b) => a - b);
     STEPS = [{ y: (ext < Infinity ? ext : 0.1) + 0.001, t: 'Basette' }, ...lv.map((y, k) => ({ y, t: `Livello ${k + 1} · ${LEN(y)} m` })), { y: Infinity, t: 'Tutto' }];
     const c = $('cut'), atEnd = +c.value >= +c.max; c.max = STEPS.length - 1; if (atEnd || +c.value > +c.max) c.value = c.max; CUT = STEPS[+c.value].y; $('cutL').textContent = STEPS[+c.value].t; }
-  [TUBE, BOX, DECKP].forEach(p => p.reset()); overlay.clear(); pickG.clear(); hoverG.clear(); hoverT = null; if (armT) armT = null; LBLS = []; ROS = []; PICKSEG = []; const REM = new Set(S.removed || []);
+  [TUBE, BOX, DECKP].forEach(p => p.reset()); PEND = []; overlay.clear(); pickG.clear(); hoverG.clear(); hoverT = null; if (armT) armT = null; LBLS = []; ROS = []; PICKSEG = []; const REM = new Set(S.removed || []);
   const items = new Map(), msgs = [];
   // correnti sotto le putrelle: diventano greche doppie
-  const grecaSet = new Set(), ekey = (a, b, y) => [KEY(...a), KEY(...b)].sort().join('|') + '@' + Math.round(y * 100);
+  const BEAMLV = [], grecaSet = new Set(), ekey = (a, b, y) => [KEY(...a), KEY(...b)].sort().join('|') + '@' + Math.round(y * 100);
   S.items.forEach(it => { if (it.t !== 'beam') return; const m = modById(it.mod), g = m && GEO.get(m.id); if (!g) return;
-    const ax = (it.dir || '+z')[1] === 'z', v = r2((ax ? g.x0 : g.z0) + it.u), line = ax ? g.xs : g.zs, other = ax ? g.zs : g.xs, y = g.T;
+    const B = beamGeom(it, g), ax = B.axis === 'z', v = r2(ax ? B.S0[0] : B.S0[1]), line = ax ? g.xs : g.zs, y = B.y; BEAMLV.push({ g, y });
+    if (B.few) return; const sa = B.sup.map(s => r2((ax ? B.S0[1] + B.u[1] * s : B.S0[0] + B.u[0] * s))), other = (ax ? g.zs : g.xs).filter(q => sa.some(w => Math.abs(w - q) < 0.02)).sort((a, b) => a - b);
     const on = line.findIndex(q => Math.abs(q - v) < 0.02);
     if (on >= 0) for (let j = 0; j < other.length - 1; j++) grecaSet.add(ax ? ekey([v, other[j]], [v, other[j + 1]], y) : ekey([other[j], v], [other[j + 1], v], y));
     else { const i = line.findIndex((q, k) => k < line.length - 1 && v > q && v < line[k + 1]); if (i >= 0) for (let j = 0; j < other.length; j++) grecaSet.add(ax ? ekey([line[i], other[j]], [line[i + 1], other[j]], y) : ekey([other[j], line[i]], [other[j], line[i + 1]], y)); }
   });
-  const add = (grp, name, size, qty, kg, code, color, est) => { if (!qty) return; const k = grp + name + size; const o = items.get(k) || { grp, name, size, qty: 0, kg, code, color, est }; o.qty += qty; items.set(k, o); };
+  const add = (grp, name, size, qty, kg, code, color, est) => { if (!qty) return; const k = grp + name + size; PEND.forEach(it => it[2] = k); PEND = []; const o = items.get(k) || { grp, name, size, qty: 0, kg, code, color, est }; o.qty += qty; items.set(k, o); };
   const used = new Set();
   const showDeck = $('bDeck').classList.contains('on');
   const GALV = '#c3c8cf', JK = '#5b6068', ALU = '#d6dbe1';
@@ -527,7 +541,9 @@ function rebuild() {
     if (role === 'CAV') { const c = CAV[lk(L)] || [r2(L * 5.7), '—', 'Cavalla alluminio', 1]; const len = L - 0.06; a[1] === b[1] ? box(BOX, (a[0] + b[0]) / 2, y + 0.03, a[1], len, 0.1, 0.06, ALU) : box(BOX, a[0], y + 0.03, (a[1] + b[1]) / 2, 0.06, 0.1, len, ALU); add('2top', c[2], LEN(L), 1, c[0], c[1], colOf(L), c[3]); return; }
     tube([a[0], y, a[1]], [b[0], y, b[1]], role === 'U' ? 0.032 : 0.0242, colOf(L));
     if (role === 'U') { const [kg, code] = UREINF[lk(L)] || [r2(L * 6.2), '—']; add('2top', 'Corrente U rinforzato', LEN(L), 1, kg, code, colOf(L), !UREINF[lk(L)]); }
-    else { const [kg, code] = OLEDGER[lk(L)] || [r2(L * 3.35), '—']; add(role === 'T' ? '2top' : '1led', 'Corrente O LW', LEN(L), 1, kg, code, colOf(L), !OLEDGER[lk(L)]); }
+    else { const [kg, code] = OLEDGER[lk(L)] || [r2(L * 3.35), '—']; add('1led', 'Corrente O LW', LEN(L), 1, kg, code, colOf(L), !OLEDGER[lk(L)]); }
+    // nel modulo con la putrella: sotto i correnti normali (non greche) del piano d'appoggio, un altro corrente alla rosetta subito sotto
+    if (role !== 'X' && role !== 'U' && BEAMLV.some(q => Math.abs(q.y - y) < 0.01 && [a, b].every(p => p[0] > q.g.x0 - 0.02 && p[0] < q.g.x1 + 0.02 && p[1] > q.g.z0 - 0.02 && p[1] < q.g.z1 + 0.02))) ledger(a, b, r2(y - 0.5), L, 'X');
   };
   const diag = (a, b, y0, y1, L, f, hh) => {
     const k = [KEY(...a), KEY(...b)].sort().join('|') + '@' + Math.round(y0 * 100); if (diaSet.has(k)) return; diaSet.add(k); if (REM.has('D|' + k)) { remCount++; return; } PICKSEG.push({ a: f ? [a[0], y0, a[1]] : [b[0], y0, b[1]], b: f ? [b[0], y1, b[1]] : [a[0], y1, a[1]], key: 'D|' + k });
@@ -656,18 +672,19 @@ function rebuild() {
         const f = fg.bayFit[i][j].f, along = fg.bayFit[i][j].dir;
         if (!f) { flBad++; plane(x0, z0, x1, z1, H, badMat); continue; }
         if (along !== along0) turned++;
-        add('4deck', 'Pedana Event T16', `${LEN(f.dw)} × ${LEN(f.L)}`, f.n, f.kg, f.code);
         if (showDeck) for (let k = 0; k < f.n; k++) { const s = f.A / f.n; along === 'x' ? box(DECKP, (x0 + x1) / 2, H - 0.025, z0 + s * (k + 0.5), w - 0.012, 0.05, s - 0.012, '#4a3d33') : box(DECKP, x0 + s * (k + 0.5), H - 0.025, (z0 + z1) / 2, s - 0.012, 0.05, d - 0.012, '#4a3d33'); }
+        add('4deck', 'Pedana Event T16', `${LEN(f.dw)} × ${LEN(f.L)}`, f.n, f.kg, f.code);
       } else if (fl.kind === 'h20') {
         const along = along0, span = along === 'x' ? d : w, wid = along === 'x' ? w : d, n = Math.max(1, Math.ceil(wid / H20.sp - 1e-6)); worst = Math.max(worst, span);
         const bl = H20.beams.find(b => b >= span + 0.15 - 1e-6) || span + 0.15;
-        for (let k = 0; k <= n; k++) { if (k === 0 && (along === 'x' ? i : j) > 0) continue; add('4deck', 'Trave H20 (gialla)', LEN(bl), 1, r2(bl * H20.kgm), 'Doka H20'); if (showDeck) { const t = k / n; along === 'x' ? box(DECKP, x0 + t * w, T + 0.14, (z0 + z1) / 2, 0.08, 0.2, d, '#e8c21c') : box(DECKP, (x0 + x1) / 2, T + 0.14, z0 + t * d, w, 0.2, 0.08, '#e8c21c'); } }
-        const nb = Math.ceil((along === 'x' ? d : w) / H20.board - 1e-6), bL = along === 'x' ? w : d; add('4deck', 'Tavola', `${LEN(bL)} × 0,50`, nb, r2(bL * 0.5 * H20.boardKgm2), '—', null, 1);
+        for (let k = 0; k <= n; k++) { if (k === 0 && (along === 'x' ? i : j) > 0) continue; if (showDeck) { const t = k / n; along === 'x' ? box(DECKP, x0 + t * w, T + 0.14, (z0 + z1) / 2, 0.08, 0.2, d, '#e8c21c') : box(DECKP, (x0 + x1) / 2, T + 0.14, z0 + t * d, w, 0.2, 0.08, '#e8c21c'); } add('4deck', 'Trave H20 (gialla)', LEN(bl), 1, r2(bl * H20.kgm), 'Doka H20'); }
+        const nb = Math.ceil((along === 'x' ? d : w) / H20.board - 1e-6), bL = along === 'x' ? w : d; 
         if (showDeck) for (let k = 0; k < nb; k++) { const s = (along === 'x' ? d : w) / nb; along === 'x' ? box(DECKP, (x0 + x1) / 2, H - 0.014, z0 + s * (k + 0.5), w - 0.01, 0.027, s - 0.006, k % 2 ? '#c99a5c' : '#bf8f52') : box(DECKP, x0 + s * (k + 0.5), H - 0.014, (z0 + z1) / 2, s - 0.006, 0.027, d - 0.01, k % 2 ? '#c99a5c' : '#bf8f52'); }
+        add('4deck', 'Tavola', `${LEN(bL)} × 0,50`, nb, r2(bL * 0.5 * H20.boardKgm2), '—', null, 1);
       } else if (fl.kind === 'steel') {
         const along = along0, L = along === 'x' ? w : d, A = along === 'x' ? d : w, n = Math.max(1, Math.floor(A / STEELDECK.w + 0.2));
-        add('4deck', 'Pianale in acciaio U 0,32', LEN(L), n, r2(L * STEELDECK.kgm), '—', colOf(L), 1);
         if (showDeck) for (let k = 0; k < n; k++) { const s = A / n; along === 'x' ? box(DECKP, (x0 + x1) / 2, H - 0.02, z0 + s * (k + 0.5), w - 0.02, 0.04, s - 0.015, '#9aa3ad') : box(DECKP, x0 + s * (k + 0.5), H - 0.02, (z0 + z1) / 2, s - 0.015, 0.04, d - 0.02, '#9aa3ad'); }
+        add('4deck', 'Pianale in acciaio U 0,32', LEN(L), n, r2(L * STEELDECK.kgm), '—', colOf(L), 1);
       }
     }
     // i montanti che finiscono sotto le tavole non hanno il bozzo
@@ -717,29 +734,59 @@ function rebuild() {
     for (const x of g.xs) for (const z of g.zs) { tot++; if (S.mods.some(o => o !== m && GEO.get(o.id).T >= m.base - 0.01 && GEO.get(o.id).xs.some(v => Math.abs(v - x) < 0.01) && GEO.get(o.id).zs.some(v => Math.abs(v - z) < 0.01) && (o.base || 0) < m.base)) ok++; }
     if (ok < tot) msgs.push(['err', `«${mName(m)}»: ${tot - ok} montant${tot - ok > 1 ? 'i' : 'e'} senza appoggio sotto. Un modulo sopra deve avere i montanti sopra quelli del modulo sotto.`]);
   });
+  // ---------- terreno in pendenza: 0 = punto più alto, i valori negativi scendono ----------
+  const TR = S.terrain && S.terrain.on ? S.terrain : null, gmods = [...GEO.values()].filter(g => !g.m.base);
+  const TB = TR && gmods.length ? { x0: Math.min(...gmods.map(g => g.x0)), x1: Math.max(...gmods.map(g => g.x1)), z0: Math.min(...gmods.map(g => g.z0)), z1: Math.max(...gmods.map(g => g.z1)) } : null;
+  TERR = TB ? { ...TB, c: TR.c.map(h => -Math.abs(num(h, 0)) / 100) } : null;
+  let tShort = 0, tLed = 0, tMax = 0, tOver = 0, tBoards = 0, tNoCol = 0;
+  // ogni piede: basetta da 60 (vite 5…41 cm), 1…3 tavolette da 18 mm, e se il terreno scende montanti corti a mezzi metri
+  nodes.forEach(n => { if (!n.ground) return; const dz = TERR ? -groundAt(n.x, n.z) : 0, need = n.ext + dz; tMax = Math.max(tMax, dz); n.gy = r2(-dz);
+    let best = null; const k0 = Math.max(0, Math.floor((need - JACK[60].travel - 3 * BOARD) / 0.5) - 1);
+    // ordine: col bicchiere e 1 tavoletta, senza bicchiere (montante corto direttamente sulla basetta, +0,26 m di recupero), poi 2 e 3 tavolette
+    for (const [nc, nb] of [[0, 1], [1, 1], [0, 2], [1, 2], [0, 3], [1, 3]]) { if (best) break; for (let k = Math.max(nc, k0); k <= k0 + 4; k++) { const e = need + (nc ? 0.24 : 0) - 0.5 * k - nb * BOARD; if (e >= 0.05 - 1e-6 && e <= JACK[60].travel + 1e-6) { best = { k, nb, e, nc }; break; } } }
+    if (!best) { const k = Math.max(0, Math.floor((need - 0.05) / 0.5)), e0 = need - 0.5 * k, nb = e0 - BOARD >= 0.05 ? Math.min(3, Math.max(1, Math.ceil((e0 - JACK[60].travel) / BOARD - 1e-6))) : 0; best = { k, nb, e: e0 - nb * BOARD }; if (best.e > JACK[60].travel + 1e-6) { n.over = r2(best.e - JACK[60].travel); tOver++; } }
+    n.k = best.k; n.nb = best.nb; n.nc = !!best.nc; n.extN = r2(best.e); n.jackN = 60; if (n.k) tShort++; if (n.nc) tNoCol++; tBoards += n.nb; });
+  if (tNoCol) msgs.push(['ok', `${tNoCol} pied${tNoCol > 1 ? 'i' : 'e'} senza bicchiere: il montante corto va direttamente sulla basetta (es. H1 al posto di bicchiere + H0.5).`]);
+  if (tOver) { const mx = Math.max(...[...nodes.values()].filter(n => n.over).map(n => n.over)); msgs.push(['err', `${tOver} piedi (segnati in rosso) dove la basetta da 60 non arriva neanche con 3 tavolette: mancano fino a ${Math.ceil(mx * 100)} cm. ${TERR ? 'Servono spessori in più sotto quei piedi, oppure alza o abbassa tutta la struttura di qualche cm (pulsanti ±cm del modulo) per cambiare quali piedi cadono a metà tra due rosette.' : 'Alza o abbassa la struttura di qualche cm (pulsanti ±cm del modulo) finché sparisce l\'avviso.'}`]);
+    if (CUT === Infinity) nodes.forEach(n => { if (!n.over) return; const r = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: '#ff3b30', depthTest: false })); r.rotation.x = Math.PI / 2; r.position.set(n.x, (n.gy || 0) + 0.05, n.z); r.renderOrder = 999; overlay.add(r); }); }
+  if (TERR) {
+    // correnti in basso dove il montante scende di almeno 1 m sotto il primo livello
+    const extra = [];
+    ledSet.forEach(k => { const [ab, yy] = k.split('@'), y = +yy / 100, [pa, pb] = ab.split('|').map(q => q.split(',').map(v => +v / 100)), na = nodes.get(KEY(...pa)), nb = nodes.get(KEY(...pb));
+      if (!na || !nb || !na.ground || !nb.ground || Math.abs(y - r2(na.ext + 0.24)) > 0.01 || Math.abs(y - r2(nb.ext + 0.24)) > 0.01) return;
+      const e = Math.min(na.k - (na.nc ? 1 : 0), nb.k - (nb.nc ? 1 : 0)) * 0.5; if (e < 0.99) return; const L = r2(Math.hypot(pa[0] - pb[0], pa[1] - pb[1])), lv = [];
+      for (let d = 2; d <= e + 0.01; d += 2) lv.push(r2(y - d)); const bot = r2(y - e); if (!lv.some(v => Math.abs(v - bot) < 0.99)) lv.push(bot); lv.forEach(v => extra.push([pa, pb, v, L])); });
+    extra.forEach(([a, b, y, L]) => ledger(a, b, y, L, 'X')); tLed = extra.length;
+    msgs.push(['ok', `Terreno in pendenza: dislivello massimo ${LEN(tMax)} m sotto il punto più alto. ${tShort} colonn${tShort === 1 ? 'a ha' : 'e hanno'} montanti corti in basso${tLed ? `, ${tLed} correnti aggiunti in basso dove si scende di almeno 1 m` : ''}.`]);
+  }
   // ---------- nodi: basette e montanti ----------
   let clash = false;
+  FEET = []; markG.clear(); const atFeet = CUT < Infinity && STEPS.length && CUT <= STEPS[0].y + 0.01;
   nodes.forEach(n => {
     if (REM.has('N|' + KEY(n.x, n.z))) { remCount++; return; }
-    const start = n.ground ? n.ext : n.lo; PICKSEG.push({ a: [n.x, start, n.z], b: [n.x, n.hi, n.z], key: 'N|' + KEY(n.x, n.z) });
-    if (n.ground) { box(BOX, n.x, 0.006, n.z, 0.15, 0.012, 0.15, JK); tube([n.x, 0, n.z], [n.x, n.ext, n.z], 0.017, JK); add('0base', `Basetta ${n.jack}`, `corsa ${n.jack === 60 ? 41 : 55} cm`, 1, JACK[n.jack].kg, JACK[n.jack].code); add('0base', 'Bicchiere (collare di base)', '0,24', 1, COLLAR.kg, COLLAR.code);
-      tube([n.x, n.ext - 0.04, n.z], [n.x, n.ext + 0.3, n.z], 0.031, '#9097a0'); }
-    for (let y = n.ground ? n.ext + 0.24 : n.lo; y <= n.hi + 0.01; y = r2(y + 0.5)) { box(BOX, n.x, y, n.z, 0.12, 0.014, 0.12, n.ros.has(r2(y)) ? GALV : '#aeb4bc'); ROS.push([n.x, r2(y), n.z]); }
+    if (n.ground) { const low = n.k ? stdStack(0.5 * n.k) : [], ft = { x: n.x, z: n.z, nc: !!n.nc, nb: n.nb || 0, low, dz: -(n.gy || 0) }; FEET.push(ft);
+      const top = (n.gy || 0) + (n.nb || 0) * BOARD + (n.extN ?? n.ext);
+      if (n.nc) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.025, 8, 24), new THREE.MeshBasicMaterial({ color: '#ff8a1f' })); r.rotation.x = Math.PI / 2; r.position.set(n.x, top + 0.02, n.z); markG.add(r); }
+      if (atFeet && (n.nc || n.k || (n.nb || 0) !== 1)) LBLS.push([n.nc ? 'ft' : 'ftb', footTxt(ft), new THREE.Vector3(n.x, top + 0.35, n.z), { k: 'terr', id: 0 }]); }
+    const gb = n.gy || 0, nbd = n.nb || 0, gy0 = gb + nbd * BOARD, ex = n.extN ?? n.ext, jk = 60, start = n.ground ? gy0 + ex : n.lo; PICKSEG.push({ a: [n.x, start, n.z], b: [n.x, n.hi, n.z], key: 'N|' + KEY(n.x, n.z) });
+    if (n.ground && nbd) { for (let b = 0; b < nbd; b++) box(BOX, n.x, gb + BOARD * (b + 0.5), n.z, 0.3, BOARD - 0.002, 0.3, b % 2 ? '#a77d4d' : '#b98a55'); add('0base', 'Tavoletta in legno 18 mm (sotto basetta)', '—', nbd, 1.0, '—', null, 1); }
+    if (n.ground) { box(BOX, n.x, gy0 + 0.006, n.z, 0.15, 0.012, 0.15, JK); tube([n.x, gy0, n.z], [n.x, gy0 + ex, n.z], 0.017, JK); add('0base', `Basetta ${jk}`, `corsa ${jk === 60 ? 41 : 55} cm`, 1, JACK[jk].kg, JACK[jk].code); if (!n.nc) { tube([n.x, gy0 + ex - 0.04, n.z], [n.x, gy0 + ex + 0.3, n.z], 0.031, '#9097a0'); add('0base', 'Bicchiere (collare di base)', '0,24', 1, COLLAR.kg, COLLAR.code); } }
+    const RY = []; for (let y = n.ground ? r2(n.ext + 0.24 - 0.5 * (n.k || 0) + (n.nc ? 0.5 : 0)) : n.lo; y <= n.hi + 0.01; y = r2(y + 0.5)) { RY.push(y); ROS.push([n.x, r2(y), n.z]); } const rosB = (lo, hi) => RY.forEach(y => { if (y >= lo - 0.01 && y < hi - 0.01) box(BOX, n.x, y, n.z, 0.12, 0.014, 0.12, n.ros.has(r2(y)) ? GALV : '#aeb4bc'); });
     // giunti a +1 m sopra ogni livello di correnti (si monta il montante dopo stando sopra i correnti); in cima nessuno sbalzo
-    const st0 = n.ground ? n.ext + 0.24 : n.lo, cuts = [st0];
-    [...n.ros].sort((a, b) => a - b).forEach(y => { const j = r2(y + 1.0); if (y > st0 + 0.01 && j > cuts[cuts.length - 1] + 0.49 && j <= n.hi - 0.49) cuts.push(j); });
+    const sb = n.ground ? n.ext + 0.24 : n.lo, st0 = n.ground && n.k ? r2(sb - 0.5 * n.k) : sb, cuts = [sb]; // sul terreno basso: montanti corti sotto la colonna normale
+    [...n.ros].sort((a, b) => a - b).forEach(y => { const j = r2(y + 1.0); if (y > sb + 0.01 && j >= sb + 2.99 && j > cuts[cuts.length - 1] + 1.49 && j <= n.hi - 1.49) cuts.push(j); }); // si parte con H3, poi H2, si chiude con H3 o H2 (mai H1)
     cuts.push(n.hi);
     // ogni montante: sotto vuoto (si infila sul bozzo di quello sotto o sul bicchiere), sopra il bozzo. Sui parapetti in cima: senza bozzo
-    let y0 = st0; const pieces = []; for (let k = 0; k < cuts.length - 1; k++) stdStack(cuts[k + 1] - cuts[k]).forEach(p => pieces.push(p));
+    let y0 = st0; const pieces = n.ground && n.k ? stdStack(0.5 * n.k) : []; for (let k = 0; k < cuts.length - 1; k++) stdStack(cuts[k + 1] - cuts[k]).forEach(p => pieces.push(p));
     pieces.forEach((p, k) => {
       const last = k === pieces.length - 1, noSpig = last && (n.rail || n.deck), y1 = r2(y0 + p);
-      tube([n.x, y0 + 0.004, n.z], [n.x, y1 - 0.004, n.z], 0.0242, GALV);
-      if (k > 0) { tube([n.x, y0 - 0.012, n.z], [n.x, y0 + 0.012, n.z], 0.03, '#ff8a1f'); add('0base', 'Bullone per bozzo (fissaggio giunto)', 'M12 + dado', 2, 0.15, '—', null, 1); } // giunto
+      tube([n.x, y0 + 0.004, n.z], [n.x, y1 - 0.004, n.z], 0.0242, GALV); rosB(y0, last ? y1 + 0.02 : y1);
       if (!noSpig && last) tube([n.x, y1, n.z], [n.x, y1 + 0.25, n.z], 0.0185, '#8a9098'); // bozzo che esce in cima
       if (noSpig) add('0base', 'Montante LW senza bozzo', HN(p), 1, r2(STD[p][0] - 0.6), '—', null, 1); else add('0base', 'Montante LW con spinotto (bozzo)', HN(p), 1, STD[p][0], STD[p][1]);
+      if (k > 0) { tube([n.x, y0 - 0.2, n.z], [n.x, y0 - 0.004, n.z], 0.031, '#ff8a1f'); tube([n.x, y0 - 0.006, n.z], [n.x, y0 + 0.006, n.z], 0.036, '#1b1d21'); add('0base', 'Bullone per bozzo (fissaggio giunto)', 'M12 + dado', 2, 0.15, '—', null, 1); } // giunto
       y0 = y1;
     });
-    if (!pieces.length && !n.ground) tube([n.x, start, n.z], [n.x, n.hi, n.z], 0.0242, GALV);
+    if (!pieces.length) { rosB(-1, 999); if (!n.ground) tube([n.x, start, n.z], [n.x, n.hi, n.z], 0.0242, GALV); }
     if (n.clash) clash = true;
   });
   if (clash) msgs.push(['warn', 'Moduli a terra vicini con altezze diverse: dove si toccano le rosette non coincidono (passo 0,5 m). Allinea le altezze o separa i moduli.']);
@@ -747,7 +794,7 @@ function rebuild() {
   // ---------- oggetti ----------
   const loadsOnMods = [];
   S.items.forEach((it, ii) => {
-    if (it.t === 'piece' || it.t === 'floor') return;
+    if (it.t === 'piece' || it.t === 'floor' || it.t === 'roof') return;
     const fgI = (it.t === 'stair' || it.t === 'bracket') ? FLG.get(it.floor) : null;
     const m = fgI ? fgI.m : modById(it.mod), g = fgI || (m && GEO.get(m.id)); if (!g) return;
     const ref = { k: 'item', id: it.id }, isSel = selO && selO.k === 'item' && selO.id === it.id;
@@ -760,15 +807,12 @@ function rebuild() {
       for (let k = 1; k <= n; k++) { const sd = run - (k - 0.5) * going, y = k * rise, cc = [c[0] + o[0] * sd, c[1] + o[1] * sd];
         box(DECKP, cc[0], y - 0.02, cc[1], ax === 0 ? it.w - 0.04 : going - 0.02, 0.04, ax === 0 ? going - 0.02 : it.w - 0.04, k % 2 ? '#2f8f3a' : '#2a8234'); }
       const foot = 0.1;
-      [-1, 1].forEach(sd => { const bot = P(run + 0.1, sd), top = P(0, sd);
-        tube([bot[0], 0.02, bot[1]], [top[0], aY, top[1]], 0.03, '#d6dbe1'); // cosciale fino all'aggancio
-        box(BOX, bot[0], 0.006, bot[1], 0.15, 0.012, 0.15, JK); tube([bot[0], 0, bot[1]], [bot[0], foot, bot[1]], 0.017, JK); // piede senza bicchiere
-        tube([bot[0], foot, bot[1]], [bot[0], foot + 1.0, bot[1]], 0.0242, GALV); [0.5, 1.0].forEach(h => box(BOX, bot[0], foot + h, bot[1], 0.12, 0.014, 0.12, '#aeb4bc')); // montante da 1 m
-        tube([bot[0], foot + 1.0, bot[1]], [top[0], aY + 1.0, top[1]], 0.0242, '#d6dbe1'); }); // scorrimano a 1 m: dalla cima del montante alla rosetta 1 m sopra l'aggancio
-      add('6acc', 'Piede scala (senza bicchiere)', '—', 2, JACK[60].kg, '—', null, 1);
-      add('6acc', 'Montante scala 1 m (senza verso)', '1,00', 2, STD[1][0], '—', null, 1);
-      add('6acc', 'Scorrimano scala (corrente telescopico)', `≈ ${LEN(Math.hypot(run, aY))} m`, 2, r2(Math.hypot(run, aY) * 3.4), '—', null, 1);
+      [-1, 1].forEach(sd => { const bot = P(run + 0.1, sd), top = P(0, sd); tube([bot[0], 0.02, bot[1]], [top[0], aY, top[1]], 0.03, '#d6dbe1'); }); // cosciali fino all'aggancio
       add('6acc', 'Gradino (grattugia)', `larghezza ${LEN(it.w)}`, n, r2(it.w * 9), '—', null, 1);
+      [-1, 1].forEach(sd => { const bot = P(run + 0.1, sd), top = P(0, sd);
+        box(BOX, bot[0], 0.006, bot[1], 0.15, 0.012, 0.15, JK); tube([bot[0], 0, bot[1]], [bot[0], foot, bot[1]], 0.017, JK); add('6acc', 'Piede scala (senza bicchiere)', '—', 1, JACK[60].kg, '—', null, 1); // piede senza bicchiere
+        tube([bot[0], foot, bot[1]], [bot[0], foot + 1.0, bot[1]], 0.0242, GALV); [0.5, 1.0].forEach(h => box(BOX, bot[0], foot + h, bot[1], 0.12, 0.014, 0.12, '#aeb4bc')); add('6acc', 'Montante scala 1 m (senza verso)', '1,00', 1, STD[1][0], '—', null, 1); // montante da 1 m
+        tube([bot[0], foot + 1.0, bot[1]], [top[0], aY + 1.0, top[1]], 0.0242, '#d6dbe1'); add('6acc', 'Scorrimano scala (corrente telescopico)', `≈ ${LEN(Math.hypot(run, aY))} m`, 1, r2(Math.hypot(run, aY) * 3.4), '—', null, 1); }); // scorrimano a 1 m
       const e0 = P(-0.05, -1), e1 = P(run + 0.25, 1); pickBox(Math.min(e0[0], e1[0]), 0, Math.min(e0[1], e1[1]), Math.max(e0[0], e1[0]), H, Math.max(e0[1], e1[1]), ref);
       if (isSel) { const bx = new THREE.Box3(new THREE.Vector3(Math.min(e0[0], e1[0]), 0, Math.min(e0[1], e1[1])), new THREE.Vector3(Math.max(e0[0], e1[0]), H + 1, Math.max(e0[1], e1[1]))); overlay.add(new THREE.Box3Helper(bx, '#ff8a1f')); }
       if (!it.steps) msgs.push(['warn', `${itemName(it)}: ${n} grattugie è un numero proposto, scrivi quelle giuste nelle proprietà della scala.`]);
@@ -777,8 +821,8 @@ function rebuild() {
       const [p, q] = sideLine(g, it.side), o = OUT[it.side], ax = p[1] === q[1] ? 0 : 1, line = ax === 0 ? g.xs : g.zs, y = g.T, L = it.L;
       line.forEach(v => { const b = ax === 0 ? [v, p[1]] : [p[0], v], e = [b[0] + o[0] * L, b[1] + o[1] * L]; tube([b[0], y, b[1]], [e[0], y, e[1]], 0.0242, GALV); tube([b[0], y - Math.min(0.8, L * 1.1), b[1]], [e[0], y, e[1]], 0.02, GALV); add('6acc', 'Mensola', LEN(L), 1, BRACKETS[lk(L)] || r2(L * 9.5), '—', null, 1); });
       const lens = ax === 0 ? m.cols : m.rows;
-      lens.forEach((bl, k) => { const v0 = line[k], v1 = line[k + 1], n = Math.max(1, Math.floor(L / STEELDECK.w + 0.2)); add('6acc', 'Pianale in acciaio U 0,32 (su mensola)', LEN(bl), n, r2(bl * STEELDECK.kgm), '—', colOf(bl), 1);
-        for (let s = 0; s < n; s++) { const d0 = L * (s + 0.5) / n; ax === 0 ? box(DECKP, (v0 + v1) / 2, g.Hs - 0.02, p[1] + o[1] * d0, bl - 0.02, 0.04, L / n - 0.015, '#9aa3ad') : box(DECKP, p[0] + o[0] * d0, g.Hs - 0.02, (v0 + v1) / 2, L / n - 0.015, 0.04, bl - 0.02, '#9aa3ad'); }
+      lens.forEach((bl, k) => { const v0 = line[k], v1 = line[k + 1], n = Math.max(1, Math.floor(L / STEELDECK.w + 0.2)); 
+        for (let s = 0; s < n; s++) { const d0 = L * (s + 0.5) / n; ax === 0 ? box(DECKP, (v0 + v1) / 2, g.Hs - 0.02, p[1] + o[1] * d0, bl - 0.02, 0.04, L / n - 0.015, '#9aa3ad') : box(DECKP, p[0] + o[0] * d0, g.Hs - 0.02, (v0 + v1) / 2, L / n - 0.015, 0.04, bl - 0.02, '#9aa3ad'); } add('6acc', 'Pianale in acciaio U 0,32 (su mensola)', LEN(bl), n, r2(bl * STEELDECK.kgm), '—', colOf(bl), 1);
         // parapetto esterno
         const a = ax === 0 ? [v0, p[1] + o[1] * L] : [p[0] + o[0] * L, v0], b = ax === 0 ? [v1, p[1] + o[1] * L] : [p[0] + o[0] * L, v1]; [g.rTop].forEach(y => tube([a[0], y, a[1]], [b[0], y, b[1]], 0.0242, colOf(bl))); add('6acc', 'Corrente ringhiera (su mensola)', LEN(bl), 1, (OLEDGER[lk(bl)] || [r2(bl * 3.35)])[0], (OLEDGER[lk(bl)] || [0, '—'])[1], colOf(bl)); });
       line.forEach(v => { const e = ax === 0 ? [v, p[1] + o[1] * L] : [p[0] + o[0] * L, v]; tube([e[0], g.T, e[1]], [e[0], g.rTop, e[1]], 0.0242, GALV); for (let y = g.T; y <= g.rTop + 0.01; y = r2(y + 0.5)) box(BOX, e[0], y, e[1], 0.12, 0.014, 0.12, '#aeb4bc'); const ph = stdStack(g.rTop - g.T)[0] || 1; add('6acc', 'Montante senza bozzo (parapetto mensola)', HN(ph), 1, r2(STD[ph][0] - 0.6), '—', null, 1); });
@@ -798,17 +842,19 @@ function rebuild() {
           [0.14, 0.5, 0.85, 1.14].forEach(y => { tube([cx[0], y, cz[0]], [cx[1], y, cz[0]], 0.012, '#9aa1ab'); tube([cx[0], y, cz[1]], [cx[1], y, cz[1]], 0.012, '#9aa1ab'); tube([cx[0], y, cz[0]], [cx[0], y, cz[1]], 0.012, '#9aa1ab'); tube([cx[1], y, cz[0]], [cx[1], y, cz[1]], 0.012, '#9aa1ab'); });
           [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(([i, j]) => tube([cx[i], 0.14, cz[j]], [cx[i], 1.14, cz[j]], 0.012, '#9aa1ab'));
         } else box(BOX, it.x, hgt / 2 + 0.01, it.z, lx, hgt, lz, '#8d8f8a');
+      }
+      add('6acc', ibc ? 'Cisternetta IBC 1000 L (vuota, si riempie sul posto)' : 'Zavorra in cls', ibc ? `${it.kg} L d'acqua` : `${it.kg} kg`, 1, ibc ? 60 : it.kg, '—', null, ibc ? 1 : 0); // in distinta il peso da trasportare: la cisternetta vuota
+      if (CUT === Infinity) {
         // cinghie verso i due montanti più vicini
         const nn = []; g.xs.forEach(x => g.zs.forEach(z => nn.push([x, z, Math.hypot(x - it.x, z - it.z)]))); nn.sort((a, b) => a[2] - b[2]);
         nn.slice(0, 2).forEach(([x, z]) => { const yy = Math.min(hgt * 0.8, g.levels[0] + 0.02); tube([it.x + Math.sign(x - it.x) * lx / 2, hgt * 0.8, it.z + Math.sign(z - it.z) * lz / 2], [x, yy + 0.3, z], 0.012, '#ff8a1f'); });
       }
-      add('6acc', ibc ? 'Cisternetta IBC 1000 L (acqua)' : 'Zavorra in cls', ibc ? `${it.kg} L` : `${it.kg} kg`, 1, it.kg + (ibc ? 60 : 0), '—', null, ibc ? 1 : 0);
       add('6acc', 'Cinghia a cricchetto (zavorre)', '6 m', 2, 1.5, '—', null, 1);
       pickBox(it.x - lx / 2, 0, it.z - lz / 2, it.x + lx / 2, hgt, it.z + lz / 2, ref);
       if (isSel) overlay.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(it.x - lx / 2, 0, it.z - lz / 2), new THREE.Vector3(it.x + lx / 2, hgt, it.z + lz / 2)), '#ff8a1f'));
     }
     if (it.t === 'beam') {
-      const B = beamGeom(it, g); if (!B) return; it._B = B;
+      const B = beamGeom(it, g); if (!B) return; it._B = B; if (B.few) msgs.push(['err', `${itemName(it)}: appoggia su meno di due correnti. Allungala o spostala sopra il modulo.`]);
 
       const { S0, u, L, yc, hh, T, sup, axis } = B, at = (s) => [S0[0] + u[0] * s, S0[1] + u[1] * s], E = at(L);
       if (CUT === Infinity) drawBeam(S0, E, u, L, yc, T);
@@ -824,8 +870,8 @@ function rebuild() {
       const bl = S.items.filter(b => b.t === 'ballast' && b.mod === m.id && b.x != null), ball = sum(bl.map(b => b.kg));
       B.Ms = sum(bl.map(b => { const sb = (b.x - S0[0]) * u[0] + (b.z - S0[1]) * u[1]; return Math.max(0, edge - sb) * (b.kg + (b.kind !== 'cls' ? 60 : 0)) * G_; }));
       B.backArm = Math.max(0.3, edge - (sup[0] + (sup[1] ?? edge)) / 2);
+      if (CUT === Infinity) [sup[0], sup[sup.length - 1]].forEach(sp => { const c = at(sp); [-1, 1].forEach(sd => tube([c[0] + u[1] * sd * 0.09, yc + hh / 2 + 0.01, c[1] - u[0] * sd * 0.09], [c[0] + u[1] * sd * 0.09, B.y - 0.06, c[1] - u[0] * sd * 0.09], 0.008, '#ff8a1f')); });
       add('7hang', 'Cinghia a cricchetto (putrelle)', '12 m', 2, 2.5, '—', null, 1); add('7hang', 'Cinghia senza gancio (attorno alla greca)', '3 m', 2, 0.5, '—', null, 1);
-      if (CUT === Infinity) [sup[0], sup[sup.length - 1]].forEach(sp => { const c = at(sp); [-1, 1].forEach(sd => tube([c[0] + u[1] * sd * 0.09, yc + hh / 2 + 0.01, c[1] - u[0] * sd * 0.09], [c[0] + u[1] * sd * 0.09, g.T - 0.06, c[1] - u[0] * sd * 0.09], 0.008, '#ff8a1f')); });
       const nBeams = Math.max(1, S.items.filter(b => b.t === 'beam' && b.mod === m.id).length);
       B.need = Math.max(0, (1.5 * Mo - 0) / Math.max(0.5, edge - back) / G_ / 1);
       loadsOnMods.push({ m, g, B, it, ball, nBeams });
@@ -876,12 +922,47 @@ function rebuild() {
   const byMod = new Map(); loadsOnMods.forEach(o => { const a = byMod.get(o.m.id) || { m: o.m, Mo: 0, Ms: 0, arm: 9, ball: o.ball }; a.Mo += o.B.Mo; a.Ms = Math.max(a.Ms, o.B.Ms); a.arm = Math.min(a.arm, o.B.backArm); byMod.set(o.m.id, a); });
   byMod.forEach(a => { if (a.Mo <= 0) return; const miss = 1.5 * a.Mo - a.Ms, extra = miss > 0 ? Math.ceil(miss / a.arm / G_ / 50) * 50 : 0;
     msgs.push([extra ? 'warn' : 'ok', `«${mName(a.m)}»: momento ribaltante ${fm(a.Mo, 1)} kNm × 1,5 = ${fm(1.5 * a.Mo, 1)}; stabilizzante delle zavorre ${fm(a.Ms, 1)} kNm${a.ball ? ` (${a.ball} kg)` : ''}. ${extra ? `Mancano circa ${extra} kg nella campata dietro (peso della struttura trascurato).` : 'Zavorre sufficienti (indicativo, peso della struttura trascurato).'}`]); });
+  // ---------- copertura Litec Libera 76 (appesa ai motori) ----------
+  S.items.filter(i => i.t === 'roof').forEach(rf => { const R = roofGeom(rf), ref = { k: 'item', id: rf.id }, isSel = selO && selO.k === 'item' && selO.id === rf.id, AL = '#c9ced6', yb = R.y, yt = R.y + 0.76;
+    const truss = (a, b, top0, top1, step) => { // trave reticolare FL76: correnti sopra e sotto, aste a zig zag
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, P = (d, y) => [a[0] + ux * d, y, a[1] + uz * d];
+      tube(P(0, yb), P(L, yb), 0.024, AL); tube(P(top0, yt), P(top1, yt), 0.024, AL);
+      if (top0 > 0.01) tube(P(0, yb), P(top0, yt), 0.018, AL); if (top1 < L - 0.01) tube(P(L, yb), P(top1, yt), 0.018, AL);
+      const n = Math.max(1, Math.round((top1 - top0) / step)); for (let k = 0; k <= n; k++) { const d = top0 + (top1 - top0) * k / n; if (k < n) tube(P(d, k % 2 ? yb : yt), P(top0 + (top1 - top0) * (k + 1) / n, k % 2 ? yt : yb), 0.014, AL); tube(P(d, yb), P(d, yt), 0.012, AL); }
+    };
+    if (CUT === Infinity) {
+      R.xs.forEach(x => truss([x, R.z0], [x, R.z1], R.E1, R.D - R.E1, 0.5)); // fronte-dietro, con le testate inclinate
+      add('8roof', 'Traliccio FL76 (fronte-dietro)', `2,00 m`, 4 * R.xs.length, 20, '—', null, 1); add('8roof', 'Traliccio FL76 (fronte-dietro)', `0,47 m`, 2 * R.xs.length, 6, '—', null, 1); add('8roof', 'Testata inclinata FL76', `1,03 m`, 2 * R.xs.length, 9, '—', null, 1);
+      R.zl.forEach(z => truss([R.x0, z], [R.x1, z], 0, R.W, 0.535)); // larghezza
+      add('8roof', 'Traliccio FL76 (larghezza)', `2,14 m`, R.nw * R.zl.length, 21, '—', null, 1);
+      add('8roof', 'Telo di copertura', `${LEN(R.W + 0.28)} × ${LEN(R.D)} m`, 1, 0, '—', null, 1);
+    }
+    pickBox(R.x0, yb, R.z0, R.x1, yt, R.z1, ref);
+    if (isSel) { overlay.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(R.x0, yb, R.z0), new THREE.Vector3(R.x1, yt, R.z1)), '#ff8a1f'));
+      const cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2, gm = new THREE.MeshBasicMaterial({ color: '#2f9bff', depthTest: false }), sh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 12), gm); sh.position.set(cx, yt + 0.9, cz); sh.renderOrder = 999; overlay.add(sh);
+      [[yt + 1.6, 0], [yt + 0.2, Math.PI]].forEach(([y, rx]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35, 16), gm); c.position.set(cx, y, cz); c.rotation.x = rx; c.renderOrder = 999; overlay.add(c); });
+      pickBox(cx - 0.3, yt + 0.05, cz - 0.3, cx + 0.3, yt + 1.8, cz + 0.3, { k: 'item', id: rf.id, h: 'z' }); }
+    // angoli: catena fino al motore più vicino
+    const hooks = []; S.items.forEach(b => { if (b.t !== 'beam' || !b._B) return; const B = b._B; (b.hoists || []).forEach(h => { const sP = Math.min(B.L, Math.max(0, h.p)); hooks.push({ x: B.S0[0] + B.u[0] * sP, z: B.S0[1] + B.u[1] * sP, y: B.yc - B.hh / 2 - 0.95, kg: h.kg }); }); });
+    let miss = 0, low = 0; R.corners.forEach(([x, z]) => { const h = hooks.map(q => ({ ...q, d: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.d - b.d)[0];
+      if (!h || h.d > 0.6) { miss++; return; } if (h.y > yt + 0.05 && CUT === Infinity) tube([x, yt, z], [h.x, h.y, h.z], 0.008, '#222'); if (h.kg < R.kg / 4) low++; });
+    LBLS.push(['kg', `${itemName(rf)} ≈ ${fm(R.kg, 0)} kg`, new THREE.Vector3((R.x0 + R.x1) / 2, yt + 0.4, (R.z0 + R.z1) / 2), ref]);
+    msgs.push([miss ? 'err' : 'ok', `${itemName(rf)}: Litec Libera 76 ${R.nw} × 4 campate, ${LEN(R.W + 0.28)} × ${LEN(R.D)} m, ≈ ${fm(R.kg, 0)} kg, ${miss ? `${miss} angol${miss > 1 ? 'i senza' : 'o senza'} motore sopra (entro 60 cm): metti le putrelle e i motori sopra gli angoli o usa «Centra sui motori».` : 'appesa ai 4 motori degli angoli.'}`]);
+    if (low) msgs.push(['warn', `${itemName(rf)}: ${low} motor${low > 1 ? 'i hanno' : 'e ha'} un carico scritto minore di ¼ del peso della copertura (${fm(R.kg / 4, 0)} kg). Motori di portata utile minima 17 kN.`]);
+    msgs.push(['warn', `${itemName(rf)}: carico appeso massimo (al netto del peso proprio, ai nodi, max 1,5 kN per punto) 48,4 kN senza vento · 25,7 kN a 40 km/h · 11,7 kN a 50 km/h · oltre 56 km/h abbassare a terra e togliere il telo. Fa fede la certificazione.`]);
+  });
   if (S.items.some(i => i.t === 'beam' && (i.hoists || []).length)) msgs.push(['warn', 'Carichi appesi: reazioni e zavorre indicative. Verifica statica, zavorre e ancoraggi vanno fatti da un tecnico abilitato.']);
   // misure non in magazzino
   const missing = [...used].filter(k => k.startsWith('D') ? OWN[k] === false : OWN[k] === false || !(k in OWN)), check = [...used].filter(k => k.startsWith('D') && OWN[k] === undefined);
   if (check.length) msgs.push(['warn', `Diagonali da verificare in magazzino: ${check.map(k => 'campata ' + k.slice(1).replace('.', ',')).join(' · ')}.`]);
   if (missing.length) msgs.push(['warn', `Pezzi non in magazzino: ${missing.map(k => k.startsWith('D') ? 'diagonale campata ' + k.slice(1).replace('.', ',') : k.replace('.', ',')).join(' · ')}.`]);
   { const seen = new Set(); for (let k = msgs.length - 1; k >= 0; k--) { if (seen.has(msgs[k][1])) msgs.splice(k, 1); else seen.add(msgs[k][1]); } }
+  drawMeas(); ground.visible = !TERR;
+  if (TERR) { const pad = 2, W = TERR.x1 - TERR.x0 + 2 * pad, D = TERR.z1 - TERR.z0 + 2 * pad, geo2 = new THREE.PlaneGeometry(W, D, 24, 24); geo2.rotateX(-Math.PI / 2); const pa = geo2.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const x = pa.getX(i) + (TERR.x0 + TERR.x1) / 2, z = pa.getZ(i) + (TERR.z0 + TERR.z1) / 2; pa.setXYZ(i, x, groundAt(x, z) - 0.005, z); } geo2.computeVertexNormals();
+    const tm = new THREE.Mesh(geo2, new THREE.MeshStandardMaterial({ color: '#5d5448', roughness: 1, side: THREE.DoubleSide })); tm.receiveShadow = true; overlay.add(tm);
+    const big = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ color: '#50555d', roughness: 1 })); big.rotation.x = -Math.PI / 2; big.position.y = Math.min(...TERR.c) - 0.02; big.receiveShadow = true; overlay.add(big);
+    [[TERR.x0, TERR.z0, 0], [TERR.x1, TERR.z0, 1], [TERR.x0, TERR.z1, 2], [TERR.x1, TERR.z1, 3]].forEach(([x, z, i]) => LBLS.push(['tr', `${Math.round(TERR.c[i] * 100)} cm`, new THREE.Vector3(x, TERR.c[i] + 0.05, z), { k: 'terr', id: i }])); }
   [TUBE, BOX, DECKP].forEach(p => p.commit());
   const BB = bounds(), cx = (BB.x0 + BB.x1) / 2, cz = (BB.z0 + BB.z1) / 2, R = Math.max(BB.x1 - BB.x0, BB.z1 - BB.z0, BB.y1) / 2 + 3;
   sun.position.set(cx + R * 0.8, 12 + R, cz + R * 1.2); sun.target.position.set(cx, 0, cz);
@@ -898,23 +979,40 @@ function drawGreca(a, b, L, two, col) {
   for (let k = 0; k < n; k++) { const x0 = s0 + (s1 - s0) * k / n, x1 = s0 + (s1 - s0) * (k + 1) / n; tube(k % 2 ? P(x0, 0) : P(x0, -h), k % 2 ? P(x1, -h) : P(x1, 0), 0.017, col); }
   if (two) { tube(a, P(0, -h), 0.018, col); tube(b, P(L, -h), 0.018, col); } else { tube(a, P(s0, -h), 0.014, col); tube(b, P(s1, -h), 0.014, col); }
 }
-function stdStack(len) { const P = [4, 3, 2, 1.5, 1, 0.5], out = []; let rem = Math.ceil(len / 0.5 - 1e-6) * 0.5; while (rem > 1e-6) { const p = P.find(v => v <= rem + 1e-6) || 0.5; out.push(p); rem = r2(rem - p); } return out; }
+function stdStack(len) { const P = [3, 2, 1.5, 1, 0.5], out = []; let rem = Math.ceil(len / 0.5 - 1e-6) * 0.5; while (rem > 1e-6) { let p = P.find(v => v <= rem + 1e-6) || 0.5; if (p === 3 && Math.abs(rem - 4) < 0.01) p = 2; out.push(p); rem = r2(rem - p); } return out; }
 function segsOf(T, L) { if (T.steel) return [[r2(L), 1]]; const out = []; let rem = L; const segs = T.segs; if (T.flat) { const s = segs.find(v => v >= L - 0.01) ; if (s) return [[s, 1]]; } segs.forEach(sg => { const q = Math.floor(rem / sg + 1e-6); if (q) { out.push([sg, q]); rem = r2(rem - q * sg); } }); if (rem > 0.01) out.push([segs[segs.length - 1], 1]); return out; }
+// copertura: 4 campate da 2,00 fronte-dietro (+ 0,47 e testate da 1,027 per lato), 5 o 6 campate da 2,14 in larghezza
+function roofGeom(rf) {
+  const nw = rf.nw === 5 ? 5 : 6, W = r2(nw * 2.14), E1 = 1.027, E2 = 0.47, D = r2(8 + 2 * (E1 + E2)), x0 = r2(rf.x - W / 2), z0 = r2(rf.z - D / 2), zm0 = z0 + E1 + E2;
+  const xs = Array.from({ length: nw + 1 }, (_, i) => r2(x0 + i * 2.14)), zm = Array.from({ length: 5 }, (_, k) => r2(zm0 + k * 2)), zl = [r2(z0 + E1), ...zm, r2(z0 + D - E1)];
+  return { nw, W, D, E1, x0, x1: r2(x0 + W), z0, z1: r2(z0 + D), xs, zm, zl, y: rf.y, kg: Math.round(2500 * nw / 6), corners: [[x0, zm[0]], [r2(x0 + W), zm[0]], [x0, zm[4]], [r2(x0 + W), zm[4]]] };
+}
+function roofHooks() { const H = []; S.items.forEach(b => { if (b.t !== 'beam' || !b._B) return; const B = b._B; (b.hoists || []).forEach(h => { const sP = Math.min(B.L, Math.max(0, h.p)); H.push({ x: r2(B.S0[0] + B.u[0] * sP), z: r2(B.S0[1] + B.u[1] * sP), y: B.yc - B.hh / 2 - 0.95 }); }); }); return H; }
+function roofCenter(rf) { // sposta la copertura sotto i 4 motori più vicini agli angoli
+  const R = roofGeom(rf), H = roofHooks(); if (H.length < 4) { flash('Servono almeno 4 motori sulle putrelle.'); return false; }
+  const pick4 = R.corners.map(([x, z]) => H.slice().sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]);
+  rf.x = r2(pick4.reduce((s, q) => s + q.x, 0) / 4); rf.z = r2(pick4.reduce((s, q) => s + q.z, 0) / 4 + (R.zm[0] + R.zm[4]) / 2 - (R.z0 + R.z1) / 2 * 1 + (R.z0 + R.z1) / 2 - (R.zm[0] + R.zm[4]) / 2);
+  rf.y = r2(Math.max(1, Math.min(...pick4.map(q => q.y)) - 0.76 - 0.5)); return true;
+}
 function beamGeom(it, g) {
   const T = BEAMT[it.kind] || BEAMT.ipe240, hh = T.truss || T.h, dir = it.dir || '+z', axis = dir[1], sg = dir[0] === '-' ? -1 : 1;
-  const yTop = g.T + 0.03, ovB = it.ovB || 0, ovF = it.ovF || 0;
-  let S0, u, sup;
-  if (axis === 'z') { const x = r2(g.x0 + it.u); S0 = [x, sg > 0 ? g.z0 - ovB : g.z1 + ovB]; u = [0, sg]; sup = g.zs.map(z => r2((z - S0[1]) * sg)).sort((a, b) => a - b); }
-  else { const z = r2(g.z0 + it.u); S0 = [sg > 0 ? g.x0 - ovB : g.x1 + ovB, z]; u = [sg, 0]; sup = g.xs.map(x => r2((x - S0[0]) * sg)).sort((a, b) => a - b); }
-  const L = r2((axis === 'z' ? g.D : g.W) + ovB + ovF);
-  return { S0, u, L, yc: yTop + hh / 2, hh, T, sup, axis };
+  // la punta sporge di ovF oltre il corrente scelto (edge); la lunghezza la decide l'utente, la coda arriva dove arriva
+  const y = it.y != null ? it.y : g.T, yTop = y + 0.03, ovF = it.ovF || 0;
+  const lo = axis === 'z' ? g.z0 : g.x0, hi = axis === 'z' ? g.z1 : g.x1, lines = axis === 'z' ? g.zs : g.xs;
+  const edge = it.edge != null ? it.edge : (sg > 0 ? hi : lo);
+  if (it.L == null) it.L = r2((hi - lo) + (it.ovB || 0) + ovF); // file vecchi: lunghezza = modulo + sbalzi
+  const L = r2(Math.max(0.5, it.L)), tip = edge + sg * ovF, tail = tip - sg * L, uc = r2((axis === 'z' ? g.x0 : g.z0) + it.u);
+  const S0 = axis === 'z' ? [uc, tail] : [tail, uc], u = axis === 'z' ? [0, sg] : [sg, 0];
+  let sup = lines.filter(v => (v - tail) * sg >= -0.02 && (v - edge) * sg <= 0.02).map(v => r2(Math.max(0, (v - tail) * sg))).sort((a, b) => a - b);
+  const few = sup.length < 2; if (few) sup = sup.length ? [sup[0], r2(Math.min(L, sup[0] + 0.01))] : [0, L];
+  const back = r2((tail - (sg > 0 ? lo : hi)) * sg); // > 0: la coda finisce prima del fondo del modulo; < 0: sporge dietro
+  return { S0, u, L, yc: yTop + hh / 2, hh, T, sup, axis, y, edge, few, back };
 }
 const BEAM_FRONT = { '+z': 'verso il fronte', '-z': 'verso il fondo', '+x': 'verso destra', '-x': 'verso sinistra' };
 function rotateBeam(it, cw) { // gira la putrella di 90° (vista dall'alto) tenendo i motori alla stessa distanza dalla punta
   const order = ['+z', '-x', '-z', '+x'], m = modById(it.mod), g = GEO.get(m.id), B0 = it._B, k = order.indexOf(it.dir || '+z');
   it.dir = order[(k + (cw ? 1 : 3)) % 4]; const ax = it.dir[1], lines = (ax === 'z' ? g.xs.map(x => x - g.x0) : g.zs.map(z => z - g.z0)), mid = (ax === 'z' ? g.W : g.D) / 2;
-  it.u = r2(lines.reduce((b, v) => Math.abs(v - mid) < Math.abs(b - mid) ? v : b, lines[0]));
-  const L = r2((ax === 'z' ? g.D : g.W) + (it.ovB || 0) + (it.ovF || 0)); (it.hoists || []).forEach(h => h.p = r2(Math.max(0, L - ((B0 ? B0.L : L) - h.p))));
+  it.u = r2(lines.reduce((b, v) => Math.abs(v - mid) < Math.abs(b - mid) ? v : b, lines[0])); delete it.edge; // la punta va sul bordo del modulo nel nuovo verso, lunghezza e motori restano
 }
 function reactions(sup, loads) {
   const R = sup.map(() => 0);
@@ -982,7 +1080,7 @@ function magnet(m, x, z) { // aggancia i bordi del modulo a quelli degli altri m
 }
 
 // =============== distinta ===============
-const GRP = { '0base': 'Appoggi e montanti', '1led': 'Correnti', '2top': 'Livello del piano', '3dia': 'Controventi', '4deck': 'Piano di calpestio', '5rail': 'Parapetti', '6acc': 'Scale, mensole, zavorre', '7hang': 'Appendimento' };
+const GRP = { '8roof': 'Copertura', '0base': 'Appoggi e montanti', '1led': 'Correnti', '2top': 'Livello del piano', '3dia': 'Controventi', '4deck': 'Piano di calpestio', '5rail': 'Parapetti', '6acc': 'Scale, mensole, zavorre', '7hang': 'Appendimento' };
 // unità di misura nella colonna Misura: metri dove manca, H1 → H1 (1,00 m)
 function withU(v) {
   if (v == null || v === '—') return v; const t = String(v);
@@ -996,13 +1094,22 @@ function renderBom(items, msgs, byMod) {
   const Rmax = Math.max(0, ...S.items.filter(i => i.t === 'beam' && i._B && i._B.R).flatMap(b => b._B.R));
   if (!msgs.length) msgs.push(['ok', 'Tutto coperto e tutte le misure sono in magazzino.']);
   BOMR = { items, tot };
-  let h = '', last = '';
-  [...items.values()].sort((a, b) => a.grp.localeCompare(b.grp)).forEach(o => {
-    if (o.grp !== last) { h += `<tr class="g"><td colspan="4">${GRP[o.grp]}</td></tr>`; last = o.grp; }
-    h += `<tr><td>${o.color ? `<span class="dot" style="background:${o.color}"></span>` : ''}${esc(o.name)}${o.code && o.code !== '—' ? ` <span class="note">${o.code}</span>` : ''}</td><td>${esc(withU(o.size))}</td><td class="n">${o.qty}</td><td class="n">${o.est ? '<span class="est">≈</span>' : ''}${fm(o.qty * o.kg, 0)}</td></tr>`;
+  let h = '', last = ''; [...BOMF].forEach(k => { if (!items.has(k)) BOMF.delete(k); });
+  if (BOMF.size) h += `<tr class="fbar"><td colspan="4">Vedi solo ${BOMF.size} material${BOMF.size > 1 ? 'i' : 'e'}, il resto è un fantasma · <button class="mini" id="bomAll">Mostra tutto</button></td></tr>`;
+  // ordine: gruppo, poi tipo di pezzo (ordine fisso), poi misura crescente
+  const RANK = ['Basetta', 'Bicchiere', 'Montante LW con', 'Montante LW senza', 'Bullone', 'Corrente O', 'Corrente U', 'Cavalla', 'Greca', 'Diagonale', 'Diagonale (altezza', 'Corrente di squadra', 'Pedana', 'Trave H20', 'Tavola', 'Pianale', 'Ringhiera', 'Corrente come ringhiera', 'Corrente ringhiera', 'Montante senza bozzo', 'Fermapiede', 'Gradino', 'Piede scala', 'Montante scala', 'Scorrimano', 'Mensola', 'Cisternetta', 'Zavorra', 'Cinghia a cricchetto (zavorre)', 'Putrella', 'Paranco', 'Brago', 'Cinghia'];
+  const rk = (n) => { let r = 99, best = 0; RANK.forEach((p, i) => { if (n.startsWith(p) && p.length > best) { best = p.length; r = i; } }); return r; };
+  const sz = (t) => { const m = String(t).match(/(\d+(?:[.,]\d+)?)/); return m ? parseFloat(m[1].replace(',', '.')) : 0; };
+  [...items.entries()].sort((a, b) => a[1].grp.localeCompare(b[1].grp) || rk(a[1].name) - rk(b[1].name) || sz(a[1].size) - sz(b[1].size) || a[1].name.localeCompare(b[1].name) || String(a[1].size).localeCompare(String(b[1].size))).forEach(([key, o]) => {
+    if (o.grp !== last) { const ks = [...items.entries()].filter(([, x]) => x.grp === o.grp).map(([k]) => k), all = ks.every(k => BOMF.has(k)); h += `<tr class="g"><td colspan="4"><label class="bchk"><input type="checkbox" data-bg="${o.grp}" ${all ? 'checked' : ''}>${GRP[o.grp]}</label></td></tr>`; last = o.grp; }
+    h += `<tr class="${BOMF.has(key) ? 'on' : ''}"><td><label class="bchk"><input type="checkbox" data-bk="${esc(key)}" ${BOMF.has(key) ? 'checked' : ''}>${o.color ? `<span class="dot" style="background:${o.color}"></span>` : ''}${esc(o.name)}${o.code && o.code !== '—' ? ` <span class="note">${o.code}</span>` : ''}</label></td><td>${esc(withU(o.size))}</td><td class="n">${o.qty}</td><td class="n">${o.est ? '<span class="est">≈</span>' : ''}${fm(o.qty * o.kg, 0)}</td></tr>`;
   });
   h += `<tr class="tot"><td colspan="2">Totale</td><td class="n">${[...items.values()].reduce((s, o) => s + o.qty, 0)}</td><td class="n">${fm(tot, 0)}</td></tr>`;
   $('bom').innerHTML = h;
+  const refilter = () => { [TUBE, BOX, DECKP].forEach(p => p.commit()); dirty = true; renderBom(items, msgs, byMod); };
+  $('bom').querySelectorAll('[data-bk]').forEach(c => c.onchange = () => { const k = c.dataset.bk; c.checked ? BOMF.add(k) : BOMF.delete(k); refilter(); });
+  $('bom').querySelectorAll('[data-bg]').forEach(c => c.onchange = () => { [...items.entries()].filter(([, x]) => x.grp === c.dataset.bg).forEach(([k]) => c.checked ? BOMF.add(k) : BOMF.delete(k)); refilter(); });
+  if ($('bomAll')) $('bomAll').onclick = () => { BOMF.clear(); refilter(); };
   $('msgs').innerHTML = msgs.map(([c, t]) => `<div class="msg ${c}">${esc(t)}</div>`).join('');
   const B = bounds();
   $('kpis').innerHTML = [[`${LEN(B.x1 - B.x0)} × ${LEN(B.z1 - B.z0)}`, 'ingombro (m)'], [`${fm(area, 1)} m²`, `${S.mods.length} modul${S.mods.length === 1 ? 'o' : 'i'}`], [`${fm(tot, 0)} kg`, 'peso del materiale'], [`${hang ? fm(hang, 0) + ' kg' : '—'}`, hang ? `appesi · reazione max ${fm(Rmax, 1)} kN` : 'nessun carico appeso']].map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
@@ -1010,7 +1117,7 @@ function renderBom(items, msgs, byMod) {
 function renderCatalog() {
   const R = [];
   const g = (t) => R.push(`<tr class="g"><td colspan="3">${t}</td></tr>`), row = (n, s, kg, est) => R.push(`<tr><td>${n}</td><td>${s}</td><td class="n">${est ? '<span class="est">≈</span>' : ''}${kg}</td></tr>`);
-  g('Appoggi'); row('Basetta 60 (corsa 41 cm)', '4001.060', '3,6'); row('Basetta 80 (corsa 55 cm)', '4002.080', '4,9'); row('Basetta snodata (pendenze)', '—', '5,5', 1); row('Bicchiere (collare di base, con rosetta)', '2602.000', '1,41'); row('Bozzo sciolto (giunzione tra montanti)', '—', '≈ 1,0', 1); row('Bullone M12 + dado per bozzo', '2 per giunto', '≈ 0,15', 1);
+  g('Appoggi'); row('Basetta 60 (corsa 41 cm)', '4001.060', '3,6'); row('Basetta 80 (corsa 55 cm) · non in magazzino', '4002.080', '4,9'); row('Tavoletta in legno 18 mm (sotto basetta, max 3)', '—', '≈ 1', 1); row('Basetta snodata (pendenze)', '—', '5,5', 1); row('Bicchiere (collare di base, con rosetta)', '2602.000', '1,41'); row('Bozzo sciolto (giunzione tra montanti)', '—', '≈ 1,0', 1); row('Bullone M12 + dado per bozzo', '2 per giunto', '≈ 0,15', 1);
   g('Montanti LW'); Object.entries(STD).forEach(([L, [kg, c]]) => row(`Montante ${HN(L)} con bozzo`, c, fm(kg, 1))); Object.entries(STD).forEach(([L, [kg]]) => row(`Montante ${HN(L)} senza bozzo (per parapetti in cima)`, '—', fm(kg - 0.6, 1), 1));
   g('Correnti'); Object.entries(OLEDGER).forEach(([L, [kg, c]]) => row(`Corrente O LW ${LEN(L)}`, c, fm(kg, 1))); Object.entries(UREINF).forEach(([L, [kg, c]]) => row(`Corrente U rinforzato ${LEN(L)}`, c, fm(kg, 1))); row('Corrente U LW (per pianali)', 'varie misure', '—', 1); row('Corrente doppio (tubo doppio)', 'varie misure', '—', 1);
   g('Controventi'); Object.entries(DIAG).forEach(([L, [kg, c]]) => row(`Diagonale campata ${LEN(L)} × 2,00`, c, fm(kg, 1))); row('Corrente di squadra (diagonale orizzontale)', 'per campata', '≈ 4,2/m', 1);
@@ -1026,7 +1133,7 @@ function renderCatalog() {
 }
 
 // =============== proprietà e oggetti ===============
-const ITEMN = { rail: 'Ringhiera', floor: 'Tavole', stair: 'Scala', bracket: 'Mensola', beam: 'Putrella', ballast: 'Zavorra', piece: 'Pezzo' };
+const ITEMN = { roof: 'Copertura', rail: 'Ringhiera', floor: 'Tavole', stair: 'Scala', bracket: 'Mensola', beam: 'Putrella', ballast: 'Zavorra', piece: 'Pezzo' };
 const PKN = { spig: 'Bozzo sciolto', collar: 'Bicchiere', ledger: 'Corrente', diag: 'Diagonale', std: 'Montante', bracket: 'Mensola', sq: 'Corrente di squadra', greca2: 'Greca doppia', greca1: 'Greca singola' };
 function itemName(it) { const n = S.items.filter(i => i.t === it.t).indexOf(it) + 1; if (it.t === 'piece') return it.kind === 'spig' || it.kind === 'collar' ? PKN[it.kind] : PNAME(it); return it.t === 'beam' ? `${(BEAMT[it.kind] || {}).name || 'Putrella'} ${n}` : `${ITEMN[it.t]} ${n}`; }
 let showPieces = false;
@@ -1034,7 +1141,7 @@ function renderOutliner() {
   // nella lista solo moduli e tavole; putrelle, zavorre, scale e mensole stanno dentro il modulo o le tavole a cui sono attaccate
   const cnt = (f) => S.items.filter(f).length, selItem = selO && selO.k === 'item' && itemById(selO.id), parentOf = (it) => it && (it.mod ? ['mod', it.mod] : it.floor ? ['item', it.floor] : null), par = parentOf(selItem);
   const isOn = (k, id) => selO && ((selO.k === k && selO.id === id) || (par && par[0] === k && par[1] === id));
-  const ch = S.mods.map(m => ['mod', m.id, mName(m) + (m.base ? ' (sopra)' : ''), cnt(i => i.mod === m.id)]).concat(S.items.filter(i => i.t === 'floor').map(i => ['item', i.id, `Tavole a ${LEN(i.y + TOPS[i.kind].thk)} m`, cnt(x => x.floor === i.id)]));
+  const ch = S.mods.map(m => ['mod', m.id, mName(m) + (m.base ? ' (sopra)' : ''), cnt(i => i.mod === m.id)]).concat(S.items.filter(i => i.t === 'floor').map(i => ['item', i.id, `Tavole a ${LEN(i.y + TOPS[i.kind].thk)} m`, cnt(x => x.floor === i.id)])).concat(S.items.filter(i => i.t === 'roof').map(i => ['item', i.id, itemName(i), 0]));
   const pieces = S.items.filter(i => i.t === 'piece' || i.t === 'rail');
   $('outl').innerHTML = ch.map(([k, id, t, n]) => `<span class="chip ${isOn(k, id) ? 'on' : ''}" data-k="${k}" data-id="${id}">${esc(t)}${n ? ` <span class="note">+${n}</span>` : ''}</span>`).join('')
     + (pieces.length ? `<span class="chip ${showPieces ? 'on' : ''}" id="pcTog">Ringhiere e pezzi liberi (${pieces.length})</span>` + (showPieces ? pieces.map(i => `<span class="chip ${selO && selO.id === i.id ? 'on' : ''}" data-k="item" data-id="${i.id}">${esc(itemName(i))}</span>`).join('') : '') : '');
@@ -1052,12 +1159,18 @@ function renderProps() {
   const el = $('props'), o = getObj(selO);
   if (!o) { el.innerHTML = `<h3>Proprietà</h3><p class="note">Tocca un oggetto per vederne le proprietà, oppure scegli uno strumento in alto: <b>Modulo</b> per la struttura (sempre senza tavole), <b>Tavole</b> da rosetta a rosetta, <b>Ringhiera</b>, <b>Scala</b>, <b>Mensola</b>, <b>Putrella</b>, <b>Motore</b>, <b>Zavorra</b>.</p>
     ${(S.removed || []).length ? `<div class="btns" style="margin-bottom:8px"><button class="mini" id="bRest">Ripristina i ${(S.removed || []).length} pezzi tolti a mano</button></div>` : ''}
+    <h3>Terreno in pendenza</h3><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="trOn" ${S.terrain && S.terrain.on ? 'checked' : ''} style="width:auto">Il terreno non è in piano</label>
+    ${S.terrain && S.terrain.on ? `<div class="note" style="margin:4px 0 6px">Dislivello dei 4 angoli della struttura in cm: 0 è il punto più alto (da lì si misura l'altezza del palco), i valori negativi scendono.${(() => { const gs = [...GEO.values()].filter(g => !g.m.base); if (!gs.length) return ''; const W = Math.max(...gs.map(g => g.x1)) - Math.min(...gs.map(g => g.x0)), D = Math.max(...gs.map(g => g.z1)) - Math.min(...gs.map(g => g.z0)); return ` In campo: segna un rettangolo di <b>${LEN(W)} m</b> (larghezza) × <b>${LEN(D)} m</b> (profondità), cioè l'ingombro dei moduli a terra, e misura i 4 angoli con la livella laser. Un piccolo errore di squadra non conta.`; })()}</div>
+    <div class="row"><label>Dietro sinistra<input type="number" data-tr="0" step="1" max="0" value="${-Math.abs(S.terrain.c[0] || 0)}"></label><label>Dietro destra<input type="number" data-tr="1" step="1" max="0" value="${-Math.abs(S.terrain.c[1] || 0)}"></label></div>
+    <div class="row"><label>Davanti sinistra<input type="number" data-tr="2" step="1" max="0" value="${-Math.abs(S.terrain.c[2] || 0)}"></label><label>Davanti destra<input type="number" data-tr="3" step="1" max="0" value="${-Math.abs(S.terrain.c[3] || 0)}"></label></div>` : ''}
     <h3>Allargamento dall'angolo</h3><div class="note" style="margin-bottom:6px">Con un modulo selezionato, i pallini arancioni lo allargano passando per queste misure.</div><div class="chips" id="seq"></div>
     <label>Modo<select id="snap"><option value="seq" ${S.snap === 'seq' ? 'selected' : ''}>misure in sequenza</option><option value="whole" ${S.snap === 'whole' ? 'selected' : ''}>solo campate intere</option></select></label>`;
     $('seq').innerHTML = LEDGERS.map(L => `<span class="chip ${S.seq.includes(L) ? 'on' : ''}" data-l="${L}"><i style="background:${colOf(L)}"></i>${LEN(L)}</span>`).join('');
     $('seq').querySelectorAll('[data-l]').forEach(c => c.onclick = () => { const L = num(c.dataset.l); S.seq = S.seq.includes(L) ? S.seq.filter(v => v !== L) : [...S.seq, L].sort((a, b) => a - b); commit(); renderProps(); });
     $('snap').onchange = () => { S.snap = $('snap').value; commit(); };
     if ($('bRest')) $('bRest').onclick = () => { S.removed = []; commit(); rebuild(); };
+    $('trOn').onchange = () => { S.terrain = { c: [0, 0, 0, 0], ...(S.terrain || {}), on: $('trOn').checked }; commit(); rebuild(); renderProps(); };
+    el.querySelectorAll('[data-tr]').forEach(i => i.onchange = () => { S.terrain.c[+i.dataset.tr] = -Math.abs(Math.round(num(i.value, 0))); commit(); rebuild(); });
     return; }
   let h = '';
   const sel = (p, opts, v) => `<select data-p="${p}">${opts.map(([k, t]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
@@ -1068,7 +1181,7 @@ function renderProps() {
       <div class="row"><label>Nome<input type="text" data-p="name" value="${esc(m.name || '')}" placeholder="${esc(mName(m))}"></label></div>
       ${(S.removed || []).length ? `<div class="btns" style="margin-bottom:6px"><button class="mini" id="bRest2">Ripristina i ${(S.removed || []).length} pezzi tolti a mano</button></div>` : ''}
       <h3>Altezze</h3>
-      <div class="row"><label>Cima di questo modulo (m)<input type="number" data-p="H" step="${grp.length > 1 || m.base ? 0.5 : 0.01}" value="${g.T}"></label>${m.base ? `<label>Parte da (m)<input type="number" value="${m.base}" disabled></label>` : ''}</div>
+      <label>${m.base ? 'Altezza dei montanti, da dove parte' : 'Altezza dal bicchiere (somma dei montanti)'} (m)</label><div class="row" style="align-items:center"><input type="number" data-p="H" step="${grp.length > 1 || m.base ? 0.5 : 0.01}" value="${r2(g.T - g.yB)}" style="flex:1"><span class="note" style="white-space:nowrap;margin:0">+ ${LEN(g.yB)} ${m.base ? 'sotto (parte da qui)' : 'piedino'} = cima a ${LEN(g.T)} m</span></div>
       <div class="note" style="margin:-4px 0 8px">${grp.length > 1 || m.base ? `Collegato ad altri ${grp.length - 1} moduli: scatta di 50 cm, così le rosette restano allineate.` : 'Modulo da solo: lo alzi al centimetro.'}</div>
       ${grp.length > 1 || fls.length ? `<label>Tutta la struttura collegata (${grp.length} modul${grp.length > 1 ? 'i' : 'o'}${fls.length ? `, tavole a ${fls.map(f => LEN(f.y + TOPS[f.kind].thk)).join(' / ')} m` : ''}): alza o abbassa al centimetro</label>
       <div class="btns" style="margin:-2px 0 8px">${[-0.1, -0.05, -0.01, 0.01, 0.05, 0.1].map(d => `<button class="mini" data-sh="${d}">${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)} cm</button>`).join('')}</div>` : ''}
@@ -1101,12 +1214,18 @@ function renderProps() {
     if (it.t === 'stair') h += `<div class="row"><label>Lato${sel('side', Object.entries(SIDES), it.side)}</label><label>Larghezza${sel('w', [[0.64, '0,64'], [1.0, '1,00'], [1.09, '1,09'], [2.07, '2,07'], [2.57, '2,57']], it.w)}</label></div><div class="row"><label>Posizione lungo il lato (m)<input type="number" data-p="pos" step="0.05" value="${it.pos}"></label><label>Grattugie<input type="number" data-p="steps" min="1" step="1" value="${it.steps || ''}" placeholder="${Math.max(1, Math.ceil(g.Hs / 0.2 - 1e-6) - 1)} (proposte)"></label></div><p class="note">Materiale: 2 piedi senza bicchiere, 2 montanti da 1 m, 2 scorrimano telescopici e le grattugie che scrivi tu. Si aggancia alla rosetta sotto le tavole; lì intorno i correnti si tolgono e le diagonali partono 1,5 m sopra.</p>`;
     if (it.t === 'bracket') h += `<div class="row"><label>Lato${sel('side', Object.entries(SIDES), it.side)}</label><label>Sbalzo${sel('L', [[0.39, '0,39'], [0.73, '0,73'], [1.09, '1,09']], it.L)}</label></div>`;
     if (it.t === 'ballast') h += `<div class="row"><label>Tipo${sel('kind', [['ibc', 'Cisternetta IBC 1000 L'], ['cls', 'Blocco in cls']], it.kind || 'cls')}</label><label>${it.kind === 'cls' ? 'Peso (kg)' : 'Acqua (litri)'}<input type="number" data-p="kg" step="50" min="0" max="${it.kind === 'cls' ? 3000 : 1000}" value="${it.kg}"></label></div><div class="row"><label>Orientamento${sel('rot', [[0, 'lato lungo in larghezza'], [1, 'lato lungo in profondità']], it.rot || 0)}</label></div><p class="note">Trascinala: si centra nelle campate. Cinghiata ai due montanti più vicini.</p>`;
+    if (it.t === 'roof') { const R = roofGeom(it); h += `<label>Misura${sel('nw', [[6, '6 × 4 campate (13,1 × 11 m)'], [5, '5 × 4 campate (11,0 × 11 m)']], R.nw)}</label>
+      <div class="row"><label>Centro X (m)<input type="number" data-p="x" step="0.05" value="${it.x}"></label><label>Centro Z (m)<input type="number" data-p="z" step="0.05" value="${it.z}"></label></div>
+      <div class="row"><label>Quota sotto la copertura (m)<input type="number" data-p="y" step="0.1" value="${it.y}"></label></div>
+      <div class="btns" style="margin-bottom:6px"><button class="mini" id="rfC">Centra sui motori</button></div><p class="note" style="margin-top:-2px">Trascinala per spostarla (gli angoli si agganciano ai motori vicini); trascina la freccia blu in su o in giù per alzarla o abbassarla.</p>
+      <p class="note">Travi FL76 alte 0,76 m, maglia 2,14 × 2,00. Peso ≈ ${fm(R.kg, 0)} kg (13 × 11: 2500 kg). Appesa ai 4 angoli con motori da almeno 17 kN su putrelle HEA160 appoggiate su IPE160 sopra i montanti. Carichi appesi solo ai nodi, max 1,5 kN per punto.</p>`; }
     if (it.t === 'beam') {
       const B = it._B;
       h += `<label>Tipo${sel('kind', Object.entries(BEAMT).map(([k, t]) => [k, `${t.name} · ${fm(t.kgm, 1)} kg/m`]), it.kind)}</label>
         <div class="row"><label>Punta ${BEAM_FRONT[it.dir || '+z']}<span class="lenwrap"><button class="mini" id="bRotL">↺ 90° a sinistra</button><button class="mini" id="bRotR">↻ 90° a destra</button></span></label></div>
         <div class="row"><label>Posizione dal bordo (m)<input type="number" data-p="u" step="0.05" value="${it.u}"></label></div>
-        <div class="row"><label>Sbalzo in punta (m)<input type="number" data-p="ovF" step="0.1" min="0" value="${it.ovF || 0}"></label><label>Sbalzo dietro (m)<input type="number" data-p="ovB" step="0.1" min="0" value="${it.ovB || 0}"></label></div>
+        <div class="row"><label>Lunghezza (m)<input type="number" data-p="L" step="0.05" min="0.5" value="${it.L != null ? it.L : (B ? B.L : '')}"></label><label>Sbalzo in punta (m)<input type="number" data-p="ovF" step="0.05" min="0" value="${it.ovF || 0}"></label></div>
+        ${B ? `<p class="note" style="margin-top:-4px">Dietro: ${B.back > 0.01 ? `finisce ${LEN(B.back)} m prima del fondo del modulo` : B.back < -0.01 ? `sporge ${LEN(-B.back)} m oltre il fondo del modulo` : 'arriva al fondo del modulo'}. Cambiando la lunghezza la punta resta ferma; cambiando lo sbalzo la putrella scorre.</p>` : ''}
         <div class="note" style="margin-bottom:6px">Trascinala sul modulo: si aggancia ai montanti e al centro delle campate. ${B ? `Lunga ${LEN(B.L)} m · appoggi a ${B.sup.map(LEN).join(' · ')} m dall'inizio · reazioni ${B.R.map(r => fm(r, 1)).join(' · ')} kN${B.R.some(r => r < 0) ? ' (negativa = tira verso l\'alto: va ancorata)' : ''}` : ''}</div>
         <h3>Motori</h3><table><thead><tr><th>Posizione dalla coda (m)</th><th>Carico (kg)</th><th></th></tr></thead><tbody>${(it.hoists || []).map((p, i) => `<tr><td><input type="number" data-hp="${i}" data-f="p" step="0.1" value="${p.p}"></td><td><input type="number" data-hp="${i}" data-f="kg" step="10" value="${p.kg}"></td><td><button class="mini" data-hdel="${i}">✕</button></td></tr>`).join('')}</tbody></table>
         <div class="btns"><button class="mini" id="hAdd">+ motore in punta</button></div>`;
@@ -1114,11 +1233,13 @@ function renderProps() {
     h += `<div class="btns" style="margin-top:10px">${it.mod || it.floor ? `<button class="mini" id="iUp">← ${it.mod ? 'Modulo' : 'Tavole'}</button>` : ''}<button class="mini" id="iDel" style="color:var(--err)">Elimina</button><button class="mini" id="iClose">Chiudi</button></div>`;
   }
   el.innerHTML = h;
+  if ($('rfC')) $('rfC').onclick = () => { if (roofCenter(o)) { commit(); rebuild(); } };
   el.querySelectorAll('[data-att]').forEach(c => c.onclick = () => select({ k: 'item', id: +c.dataset.att }));
   if ($('iUp')) $('iUp').onclick = () => { const it = getObj(selO); select(it.mod ? { k: 'mod', id: it.mod } : { k: 'item', id: it.floor }); };
   const set = (fn) => { fn(); commit(); rebuild(); };
   el.querySelectorAll('[data-p]').forEach(i => i.onchange = () => set(() => { const p = i.dataset.p, v = i.value;
-    if (p === 'H' && selO.k === 'mod') { setModH(o, num(v, o.H)); return; }
+    if (p === 'L' && o.t === 'beam') { const L0 = o._B ? o._B.L : o.L, L1 = r2(Math.max(0.5, num(v, L0))); (o.hoists || []).forEach(h => h.p = r2(Math.max(0, h.p + L1 - L0))); o.L = L1; return; } // i motori restano alla stessa distanza dalla punta
+    if (p === 'H' && selO.k === 'mod') { const g = GEO.get(o.id) || geo(o); setModH(o, r2(num(v, g.T - g.yB) + g.yB)); return; }
     if ((p === 'x' || p === 'z') && selO.k === 'mod') { moveMod(o, p === 'x' ? num(v, o.x) : o.x, p === 'z' ? num(v, o.z) : o.z); return; }
     if (p.startsWith('dMode_')) { const k = p.slice(6), was = (o.dMode || {})[k]; o.dMode = { ...(o.dMode || {}), [k]: v }; if (v === 'spiral') { o.dMode = { x: 'spiral', z: 'spiral' }; o.dFlip = { x: !!(o.dFlip || {})[k], z: !!(o.dFlip || {})[k] }; } else if (was === 'spiral') { const ok = k === 'x' ? 'z' : 'x'; if (o.dMode[ok] === 'spiral') o.dMode[ok] = v; } return; }
     o[p] = p === 'steps' ? (v === '' ? null : Math.max(1, Math.round(num(v)))) : p === 'diagIn' ? (v === 'auto' ? null : v === '1') : ['name', 'top', 'dir', 'side', 'kind', 'axis', 'railType', 'pass'].includes(p) ? v : r2(num(v)); if (p === 'kind' && o.t === 'ballast' && v === 'ibc') o.kg = Math.min(1000, o.kg || 1000); }));
@@ -1168,10 +1289,12 @@ const ICO = {
   beam: '<path d="M2 8h20M2 16h20M12 8v8"/><path d="M2 8v-1M22 8V7M2 16v1M22 16v1"/>',
   hoist: '<path d="M12 2v5"/><rect x="8" y="7" width="8" height="7" rx="1"/><path d="M12 14v6M9 20h6"/>',
   ballast: '<rect x="4" y="12" width="16" height="8" rx="1"/><path d="M8 12V8h8v4"/>',
+  roof: '<path d="M2 14l3-5h14l3 5z"/><path d="M5 9l2 5M9 9l1 5M15 9l-1 5M19 9l-2 5"/>',
+  meas: '<rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/>',
   erase: '<path d="M6 6l12 12M18 6L6 18"/>',
   piece: '<circle cx="12" cy="12" r="3"/><path d="M12 2v7M12 15v7M2 12h7M15 12h7"/>',
 };
-const TOOLS = [['select', 'Seleziona'], ['mod', 'Modulo'], ['piece', 'Pezzo'], ['deck', 'Tavole'], ['rail', 'Ringhiera'], ['stair', 'Scala'], ['bracket', 'Mensola'], ['beam', 'Putrella'], ['hoist', 'Motore'], ['ballast', 'Zavorra'], ['erase', 'Elimina']];
+const TOOLS = [['select', 'Seleziona'], ['mod', 'Modulo'], ['piece', 'Pezzo'], ['deck', 'Tavole'], ['rail', 'Ringhiera'], ['stair', 'Scala'], ['bracket', 'Mensola'], ['beam', 'Putrella'], ['hoist', 'Motore'], ['ballast', 'Zavorra'], ['roof', 'Copertura'], ['meas', 'Metro'], ['erase', 'Elimina']];
 const TO = { bkind: 'ibc', pk: 'ledger', pL: 2.07, pL2: 2.57, pH: 2.0, deck: 'event', stairW: 1.0, brL: 0.73, beam: 'ipe240', ovF: 1.5, hkg: 250, bkg: 500 };
 $('tools').innerHTML = TOOLS.map(([k, t]) => `<button class="tool" data-tool="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg>${t}</button>`).join('');
 $('tools').querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
@@ -1180,7 +1303,9 @@ const TOOLHINT = {
   mod: 'Tocca il terreno per un nuovo modulo (si aggancia ai bordi degli altri) · tocca la cima di un modulo per metterne uno sopra.',
   deck: 'Tocca una rosetta in un angolo e poi quella nell\'angolo opposto (stessa altezza): mette tavole e cavalle. Oppure tocca un modulo per coprirne la cima.', rail: 'Tocca la rosetta delle tavole da dove parte la ringhiera e poi quella dove finisce (stessa linea): la mette alta 1 m e toglie i correnti sotto. Toccando il lato delle tavole la metti o togli su tutto il lato.',
   stair: 'Tocca il lato delle tavole dove vuoi la scala.', bracket: 'Tocca il lato delle tavole dove vuoi la mensola.',
-  beam: 'Tocca la cima di un modulo: la putrella va da dietro ad avanti sulla fila di montanti più vicina, con il motore a 10 cm dalla punta.', hoist: 'Tocca una putrella nel punto dove appendere il motore.',
+  roof: 'Copertura Litec Libera 76 (appesa a 4 motori): tocca il centro dove la vuoi. Se ci sono già putrelle con 4 motori, si mette da sola sotto i motori più vicini.',
+  meas: 'Tocca il punto A e poi il punto B: si aggancia a rosette e putrelle (sull\'asse), altrimenti prende il punto toccato o il terreno. Tra due putrelle parallele dà l\'interasse. Tocca un\'etichetta per cancellarla.',
+  beam: 'Tocca un corrente dritto (orizzontale o verticale, non le diagonali): la putrella lo attraversa e sporge oltre di lui, appoggiata a quell\'altezza, con il motore a 10 cm dalla punta. Lunghezza e sbalzo li decidi tu.', hoist: 'Tocca una putrella nel punto dove appendere il motore.',
   ballast: 'Tocca dentro un modulo: la zavorra va al centro della campata, cinghiata ai montanti. Poi la trascini dove vuoi.',
   piece: 'Trascina da una rosetta per tirare il pezzo (si aggancia alle misure Layher), oppure tocca due rosette: ci mette il pezzo giusto. Montante: trascina in su, o tocca il terreno.', erase: 'Quello che stai per togliere si illumina di rosso. Col mouse: passa sopra e clicca. Col dito: tocca una volta per vederlo, tocca di nuovo per eliminarlo.',
 };
@@ -1189,10 +1314,12 @@ function setTool(t) {
   const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, x]) => `<option value="${k}" ${String(v) === String(k) ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
   let o = `<span>${TOOLHINT[t]}</span>`;
   if (t === 'deck') o += sel('oDeck', Object.entries(TOPS).filter(([k]) => k !== 'none').map(([k, x]) => [k, x.n]), TO.deck) + sel('oDdir', [['x', 'orizzontali'], ['z', 'verticali']], TO.ddir || 'x');
+  if (t === 'roof') o += sel('oRoof', [[6, '6 × 4 campate (13,1 × 11 m)'], [5, '5 × 4 campate (11,0 × 11 m)']], TO.rnw || 6);
+  if (t === 'meas') o += `<button class="mini" id="mClear">Cancella le misure (${(S.meas || []).length})</button>`;
   if (t === 'rail') o += sel('oRtype', [['ledger', 'corrente a +1 m'], ['frame', 'ringhiera a misura']], TO.rtype || 'ledger');
   if (t === 'stair') o += `<b>larghezza</b>` + sel('oStair', [[0.64, '0,64'], [1.0, '1,00'], [1.09, '1,09'], [2.07, '2,07'], [2.57, '2,57']], TO.stairW);
   if (t === 'bracket') o += `<b>sbalzo</b>` + sel('oBr', [[0.39, '0,39'], [0.73, '0,73'], [1.09, '1,09']], TO.brL);
-  if (t === 'beam') o += sel('oBeam', Object.entries(BEAMT).map(([k, x]) => [k, x.name]), TO.beam) + `<b>sbalzo davanti</b><input id="oOv" type="number" step="0.1" min="0" value="${TO.ovF}" style="width:70px">`;
+  if (t === 'beam') o += sel('oBeam', Object.entries(BEAMT).map(([k, x]) => [k, x.name]), TO.beam) + `<b>lunga</b><input id="oBL" type="number" step="0.05" min="0" value="${TO.bL || ''}" placeholder="fino al fondo" style="width:110px"><b>sbalzo</b><input id="oOv" type="number" step="0.1" min="0" value="${TO.ovF}" style="width:70px">`;
   if (t === 'hoist') o += `<b>carico</b><input id="oKg" type="number" step="10" value="${TO.hkg}" style="width:80px"> kg`;
   if (t === 'piece') { o += sel('oPk', [['ledger', 'Corrente'], ['diag', 'Diagonale'], ['std', 'Montante'], ['greca2', 'Greca doppia'], ['greca1', 'Greca singola'], ['spig', 'Bozzo sciolto (2 bulloni)'], ['collar', 'Bicchiere'], ['bracket', 'Mensola'], ['sq', 'Corrente di squadra']], TO.pk);
     if (TO.pk === 'std') o += sel('oPH', Object.keys(STD).map(L => [L, HN(L)]), TO.pH);
@@ -1201,10 +1328,11 @@ function setTool(t) {
     else o += `<select id="oPL">${lenOpts(TO.pL)}</select>` + (TO.pk === 'sq' ? `<b>×</b><select id="oPL2">${lenOpts(TO.pL2)}</select>` : TO.pk === 'diag' ? '<b>alta 2,00 m</b>' : ''); }
   if (t === 'ballast') { o += sel('oBkind', [['ibc', 'Cisternetta IBC 1000 L'], ['cls', 'Blocco in cls']], TO.bkind); if (TO.bkind === 'cls') o += sel('oBk', [[250, '250 kg'], [500, '500 kg'], [1000, '1000 kg']], TO.bkg); }
   $('opts').innerHTML = o;
-  [['oRtype', 'rtype', 0], ['oDdir', 'ddir', 0], ['oBkind', 'bkind', 0], ['oPH', 'pH', 1], ['oPL', 'pL', 1], ['oPL2', 'pL2', 1], ['oDeck', 'deck', 0], ['oStair', 'stairW', 1], ['oBr', 'brL', 1], ['oBeam', 'beam', 0], ['oOv', 'ovF', 1], ['oKg', 'hkg', 1], ['oBk', 'bkg', 1]].forEach(([id, k, n]) => { if ($(id)) $(id).onchange = () => TO[k] = n ? num($(id).value) : $(id).value; });
+  [['oRtype', 'rtype', 0], ['oDdir', 'ddir', 0], ['oBkind', 'bkind', 0], ['oPH', 'pH', 1], ['oPL', 'pL', 1], ['oPL2', 'pL2', 1], ['oDeck', 'deck', 0], ['oStair', 'stairW', 1], ['oBr', 'brL', 1], ['oBeam', 'beam', 0], ['oBL', 'bL', 1], ['oRoof', 'rnw', 1], ['oOv', 'ovF', 1], ['oKg', 'hkg', 1], ['oBk', 'bkg', 1]].forEach(([id, k, n]) => { if ($(id)) $(id).onchange = () => TO[k] = n ? num($(id).value) : $(id).value; });
+  if ($('mClear')) $('mClear').onclick = () => { S.meas = []; mpend = null; commit(); rebuild(); setTool('meas'); };
   if ($('oBkind')) $('oBkind').onchange = () => { TO.bkind = $('oBkind').value; setTool('ballast'); };
   if ($('oPk')) $('oPk').onchange = () => { TO.pk = $('oPk').value; if (TO.pk === 'bracket' && ![0.39, 0.73, 1.09].includes(TO.pL)) TO.pL = 0.73; if (TO.pk.startsWith('greca') && !GRECA_L.includes(TO.pL)) TO.pL = 4.14; pend = null; setTool('piece'); };
-  pend = null; fpend = null; rpend = null; armT = null; bubble.style.display = 'none'; if (GEO.size) rebuild(); placeHandles(); dirty = true;
+  pend = null; fpend = null; rpend = null; mpend = null; armT = null; bubble.style.display = 'none'; if (GEO.size) rebuild(); placeHandles(); dirty = true;
 }
 function rosAt(cx, cy) { let best = null, bd = isMobile() ? 26 : 16; ROS.forEach(r => { const [x, y, z] = screenOf(new THREE.Vector3(...r)); if (z > 1) return; const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = r; } }); return best; }
 const PNAME = (pc) => pc.kind === 'diag' ? `Diagonale campata ${LEN(pc.L)}${COL_NAME['D' + lk(pc.L)] ? ' · ' + COL_NAME['D' + lk(pc.L)] : ''}` : `${PKN[pc.kind]} ${pc.kind === 'std' ? HN(pc.L) : pc.kind === 'sq' ? LEN(pc.L) + ' × ' + LEN(pc.L2) : LEN(pc.L)}${pc.kind !== 'std' && pc.kind !== 'sq' && COL_NAME[lk(pc.L)] ? ' · ' + COL_NAME[lk(pc.L)] : ''}`;
@@ -1260,9 +1388,9 @@ function pieceTap(cx, cy) {
   if (TO.pk === 'sq') [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dx, dz]) => ends.push({ b: [r2(r[0] + dx * L), r[1], r2(r[2] + dz * TO.pL2)] }));
   pend = { r, ends: ends.filter(e => e.b[1] > 0.05) }; rebuild();
 }
-function segAt(cx, cy, full) { // pezzo singolo (montante, corrente, diagonale, ringhiera) più vicino al dito; a parità sceglie quello davanti
+function segAt(cx, cy, full, only) { // pezzo singolo (montante, corrente, diagonale, ringhiera) più vicino al dito; a parità sceglie quello davanti
   const lim = isMobile() ? 16 : 10, C = []; camera.updateMatrixWorld();
-  PICKSEG.forEach(sg => { const A = new THREE.Vector3(...sg.a), B = new THREE.Vector3(...sg.b), [ax, ay, az] = screenOf(A), [bx, by, bz] = screenOf(B); if (az > 1 || bz > 1) return;
+  PICKSEG.forEach(sg => { if (only && !only(sg)) return; const A = new THREE.Vector3(...sg.a), B = new THREE.Vector3(...sg.b), [ax, ay, az] = screenOf(A), [bx, by, bz] = screenOf(B); if (az > 1 || bz > 1) return;
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / L2)), d = Math.hypot(ax + t * dx - cx, ay + t * dy - cy);
     if (d < lim) C.push({ sg, d, z: A.lerp(B, t).distanceTo(camera.position) }); });
   if (!C.length) return null; const z0 = Math.min(...C.map(c => c.z));
@@ -1272,7 +1400,63 @@ function segAt(cx, cy, full) { // pezzo singolo (montante, corrente, diagonale, 
 // alone su quello che stai per eliminare o selezionare
 const hoverG = new THREE.Group(); scene.add(hoverG); let hoverT = null, armT = null;
 const SEGN = { L: 'Corrente', D: 'Diagonale', N: 'Montante (tutta la colonna)', R: 'Ringhiera', Q: 'Corrente di squadra' };
+const isLed = (sg) => sg.key[0] === 'L' && Math.abs(sg.a[1] - sg.b[1]) < 0.01;
+function beamFromLedger(sg) { // la putrella attraversa il corrente scelto e sporge oltre di lui
+  const [ax0, y, az0] = sg.a, [bx0, , bz0] = sg.b, alongX = Math.abs(az0 - bz0) < 0.01, c = alongX ? az0 : ax0, mx = (ax0 + bx0) / 2, mz = (az0 + bz0) / 2;
+  const C = [...GEO.values()].filter(g => mx > g.x0 - 0.02 && mx < g.x1 + 0.02 && mz > g.z0 - 0.02 && mz < g.z1 + 0.02 && y > (g.m.base || 0) - 0.01 && y < g.T + 0.01).sort((p, q) => Math.abs(p.T - y) - Math.abs(q.T - y));
+  const g = C.find(q => (alongX ? q.D : q.W) > 0.3) || C[0]; if (!g) return;
+  const lo = alongX ? g.z0 : g.x0, hi = alongX ? g.z1 : g.x1, sg1 = Math.abs(c - hi) < 0.02 ? 1 : Math.abs(c - lo) < 0.02 ? -1 : (c - lo >= hi - c ? 1 : -1);
+  const dir = (sg1 > 0 ? '+' : '-') + (alongX ? 'z' : 'x'), ovF = TO.ovF, L = TO.bL > 0 ? TO.bL : r2(Math.abs(c - (sg1 > 0 ? lo : hi)) + ovF);
+  const id = S.nid++; S.items.push({ id, t: 'beam', mod: g.m.id, kind: TO.beam, dir, u: r2(alongX ? mx - g.x0 : mz - g.z0), edge: r2(c), y: r2(y), L, ovF, hoists: [{ p: r2(Math.max(0, L - 0.10)), kg: TO.hkg }] });
+  selO = { k: 'item', id }; commit(); rebuild();
+}
+// =============== metro ===============
+let mpend = null;
+function beamAxisPt(it, s) { const B = it._B; return [B.S0[0] + B.u[0] * s, B.yc, B.S0[1] + B.u[1] * s]; }
+function measPoint(cx, cy) { // rosetta, asse di una putrella, punto toccato, terreno
+  let rb = null, rd = isMobile() ? 22 : 14; ROS.forEach(r => { const [x, y, z] = screenOf(new THREE.Vector3(...r)); if (z > 1) return; const d = Math.hypot(x - cx, y - cy); if (d < rd) { rd = d; rb = r; } });
+  let best = null, bd = Math.min(isMobile() ? 18 : 12, rb ? rd + 4 : 99); // la putrella vince se è vicina quanto la rosetta
+  S.items.forEach(it => { if (it.t !== 'beam' || !it._B) return; const B = it._B, A = beamAxisPt(it, 0), E = beamAxisPt(it, B.L), [ax, ay, az] = screenOf(new THREE.Vector3(...A)), [ex, ey, ez] = screenOf(new THREE.Vector3(...E)); if (az > 1 || ez > 1) return;
+    const dx = ex - ax, dy = ey - ay, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(ax + t * dx - cx, ay + t * dy - cy);
+    if (d < bd) { bd = d; const sm = r2(Math.round(t * B.L / 0.05) * 0.05); best = { p: beamAxisPt(it, sm), what: itemName(it), beam: it.id, s: sm }; } });
+  if (best) return best; if (rb) return { p: rb.slice(), what: 'rosetta' };
+  const h = pick(cx, cy); if (h) return { p: [r2(h.point.x), r2(h.point.y), r2(h.point.z)], what: 'punto' };
+  const g = hitPlane(cx, cy, 0); return g ? { p: [r2(g.x), 0, r2(g.z)], what: 'terreno' } : null;
+}
+function measOf(m) { // ricalcola i capi agganciati alle putrelle (se le sposti, la misura le segue)
+  const end = (q) => { if (q.beam != null) { const it = itemById(q.beam); if (it && it._B) return beamAxisPt(it, Math.min(q.s, it._B.L)); } return q.p; };
+  const a = end(m.a), b = end(m.b), ba = m.a.beam != null && itemById(m.a.beam), bb = m.b.beam != null && itemById(m.b.beam);
+  let b2 = b, txt, sub = '';
+  if (ba && bb && ba._B && bb._B && ba._B.axis === bb._B.axis && ba !== bb) { // putrelle parallele: interasse
+    const zAx = ba._B.axis === 'z'; b2 = zAx ? [b[0], a[1], a[2]] : [a[0], a[1], b[2]]; txt = `${LEN(Math.abs(zAx ? b[0] - a[0] : b[2] - a[2]))} m`; sub = 'interasse'; if (Math.abs(b[1] - a[1]) > 0.01) sub += ` · Δh ${LEN(Math.abs(b[1] - a[1]))}`;
+  } else { const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), dh = Math.abs(b[1] - a[1]), dp = Math.hypot(b[0] - a[0], b[2] - a[2]); txt = `${LEN(d)} m`; if (dh > 0.01 && dp > 0.01) sub = `in pianta ${LEN(dp)} · Δh ${LEN(dh)}`; }
+  return { a, b: b2, txt, sub };
+}
+function measLine(a, b, col) {
+  const mat = new THREE.LineBasicMaterial({ color: col, depthTest: false }), l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]), mat); l.renderOrder = 999;
+  const sm = new THREE.MeshBasicMaterial({ color: col, depthTest: false }), out = [l]; [a, b].forEach(p => { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), sm); sp.position.set(...p); sp.renderOrder = 999; out.push(sp); }); return out;
+}
+function drawMeas() {
+  if (CUT < Infinity) return;
+  (S.meas || []).forEach((m, i) => { const q = measOf(m); measLine(q.a, q.b, '#2f9bff').forEach(o => overlay.add(o)); LBLS.push(['ms', `${q.txt}${q.sub ? `<small>${q.sub}</small>` : ''}`, new THREE.Vector3((q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2 + 0.12, (q.a[2] + q.b[2]) / 2), { k: 'meas', id: i }]); });
+  if (mpend && tool === 'meas') measLine(mpend.p, mpend.p, '#ffffff').forEach(o => overlay.add(o));
+}
+function measTap(cx, cy) {
+  const q = measPoint(cx, cy); if (!q) return;
+  if (!mpend) { mpend = q; rebuild(); flash(`A: ${q.what} (${LEN(q.p[1])} m da terra). Ora tocca il punto B.`); return; }
+  const pt = (o) => o.beam != null ? { beam: o.beam, s: o.s, p: o.p } : { p: o.p };
+  S.meas = [...(S.meas || []), { a: pt(mpend), b: pt(q) }]; mpend = null; showHover(null); bubble.style.display = 'none'; commit(); rebuild(); setTool('meas');
+}
+function measHover(cx, cy) {
+  const q = measPoint(cx, cy); hoverG.clear(); hoverT = null; dirty = true; if (!q) { bubble.style.display = 'none'; return; }
+  const m = q.beam != null ? measOf({ a: mpend || q, b: q }) : null;
+  const sm = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: '#2f9bff', depthTest: false })); sm.position.set(...q.p); sm.renderOrder = 999; hoverG.add(sm);
+  let txt = q.what, sub = mpend ? '' : 'punto A';
+  if (mpend) { const r = measOf({ a: mpend, b: q }); measLine(r.a, r.b, '#9fd0ff').forEach(o => hoverG.add(o)); txt = r.txt; sub = (r.sub ? r.sub + ' · ' : '') + q.what; }
+  bubble.innerHTML = `${esc(txt)}<small>${esc(sub)}</small>`; bubble.style.display = 'block'; const w = bubble.offsetWidth + 14; bubble.style.left = Math.max(4, Math.min(cx, innerWidth - w - 6)) + 'px'; bubble.style.top = cy + 'px';
+}
 function targetAt(cx, cy) {
+  if (tool === 'beam') { const sg = segAt(cx, cy, true, isLed); return sg ? { kind: 'seg', key: sg.key, a: sg.a, b: sg.b, name: `Corrente ${LEN(Math.hypot(sg.a[0] - sg.b[0], sg.a[2] - sg.b[2]))} m a ${LEN(sg.a[1])} m` } : null; }
   if (tool === 'erase') { const sg = segAt(cx, cy, true); if (sg) { const L = Math.hypot(sg.a[0] - sg.b[0], sg.a[1] - sg.b[1], sg.a[2] - sg.b[2]); return { kind: 'seg', key: sg.key, a: sg.a, b: sg.b, name: `${SEGN[sg.key[0]] || 'Pezzo'} ${LEN(L)} m` }; } }
   if (tool !== 'erase' && tool !== 'select') return null;
   const hit = pick(cx, cy); if (!hit) return null; const ref = hit.object.userData; if (ref.h != null) return null; const o = getObj(ref); if (!o) return null;
@@ -1280,7 +1464,7 @@ function targetAt(cx, cy) {
 }
 function showHover(t) {
   hoverG.clear(); hoverT = t; dirty = true; if (!t) return;
-  const col = tool === 'erase' ? '#ff3b30' : '#ffb347', mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthTest: false });
+  const col = tool === 'erase' ? '#ff3b30' : tool === 'beam' ? '#2f9bff' : '#ffb347', mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthTest: false });
   if (t.kind === 'seg') { const A = new THREE.Vector3(...t.a), B = new THREE.Vector3(...t.b), L = A.distanceTo(B), m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, Math.max(0.05, L), 10), mat); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); m.renderOrder = 999; hoverG.add(m);
     [A, B].forEach(P => { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat); sp.position.copy(P); sp.renderOrder = 999; hoverG.add(sp); }); }
   else { const sz = t.box.getSize(new THREE.Vector3()), m = new THREE.Mesh(new THREE.BoxGeometry(sz.x + 0.06, sz.y + 0.06, sz.z + 0.06), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, depthTest: false })); t.box.getCenter(m.position); m.renderOrder = 998; hoverG.add(m);
@@ -1358,7 +1542,7 @@ let LBL = [];
 function buildLabels() {
   const box = $('labels'); box.innerHTML = ''; LBL = [];
   const mk = (cls, html, pos, onclick) => { const d = document.createElement('div'); d.className = 'lbl ' + cls; d.innerHTML = html; if (onclick) d.addEventListener('pointerdown', e => { e.stopPropagation(); onclick(); }); else d.style.pointerEvents = 'none'; box.appendChild(d); LBL.push({ d, pos }); };
-  if (CUT === Infinity) LBLS.forEach(([cls, t, pos, ref]) => mk(cls + (selO && selO.k === ref.k && selO.id === ref.id ? ' sel' : ''), t, pos, () => select(ref)));
+  LBLS.forEach(([cls, t, pos, ref]) => (CUT < Infinity && !cls.startsWith('ft')) ? null : ref.k === 'terr' ? mk(cls, t, pos, null) : ref.k === 'meas' ? mk(cls, t, pos, (tool === 'meas' || tool === 'erase') ? () => { S.meas.splice(ref.id, 1); commit(); rebuild(); if (tool === 'meas') setTool('meas'); } : null) : mk(cls + (selO && selO.k === ref.k && selO.id === ref.id ? ' sel' : ''), t, pos, () => select(ref)));
   const m = selO && selO.k === 'mod' ? modById(selO.id) : null; if (!m) return;
   const g = GEO.get(m.id), y = Math.max(g.Hs, g.T), chip = (L) => `<i style="background:${colOf(L)}"></i>${LEN(L)}`;
   m.cols.forEach((L, i) => mk('', chip(L), new THREE.Vector3((g.xs[i] + g.xs[i + 1]) / 2, y, g.z1 + 0.45)));
@@ -1386,7 +1570,7 @@ const ptrs = new Map(); let drag = null;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function setRay(cx, cy) { camera.updateMatrixWorld(); const r = cv.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function hitPlane(cx, cy, y) { setRay(cx, cy); const p = new THREE.Vector3(); return ray.ray.intersectPlane(new THREE.Plane(UP, -y), p) ? p : null; }
-function pick(cx, cy) { pickG.updateMatrixWorld(true); setRay(cx, cy); const h = ray.intersectObjects(pickG.children, false); const selH = selO && h.find(x => x.object.userData.k === selO.k && x.object.userData.id === selO.id && x.object.userData.h == null); if (selH) return selH; const items = h.filter(x => x.object.userData.k === 'item'); return items[0] && (!h[0] || items[0].distance < h[0].distance + 0.6) ? items[0] : h[0] || null; }
+function pick(cx, cy) { pickG.updateMatrixWorld(true); setRay(cx, cy); const h = ray.intersectObjects(pickG.children, false); const gz = h.find(x => x.object.userData.h === 'z'); if (gz) return gz; const selH = selO && h.find(x => x.object.userData.k === selO.k && x.object.userData.id === selO.id && x.object.userData.h == null); if (selH) return selH; const items = h.filter(x => x.object.userData.k === 'item'); return items[0] && (!h[0] || items[0].distance < h[0].distance + 0.6) ? items[0] : h[0] || null; }
 function screenOf(v) { const p = v.clone().project(camera), r = cv.getBoundingClientRect(); return [r.left + (p.x + 1) / 2 * r.width, r.top + (1 - p.y) / 2 * r.height, p.z]; }
 function handleAt(cx, cy) { let best = null, bd = isMobile() ? 34 : 24; handles.forEach(h => { if (!h.g.visible) return; const [x, y, z] = screenOf(h.pos); if (z > 1) return; const d = Math.hypot(x - cx, y - cy) - (h.corner ? 4 : 0); if (d < bd) { bd = d; best = h; } }); return best; }
 const bubble = $('bubble');
@@ -1399,7 +1583,7 @@ cv.addEventListener('pointerdown', e => {
   if (tool === 'piece' && e.button === 0) { const r = rosAt(e.clientX, e.clientY); if (r) { drag = { mode: 'pdrag', r, sx: e.clientX, sy: e.clientY, moved: 0 }; camGoal = null; return; } }
   if (tool === 'select' && e.button === 0) { const hit = pick(e.clientX, e.clientY), ref = hit && hit.object.userData;
     if (ref && (ref.h != null || (selO && selO.k === ref.k && selO.id === ref.id)) && !(ref.k === 'item' && itemById(ref.id) && itemById(ref.id).t === 'piece')) { drag = { mode: 'obj', ref, sx: e.clientX, sy: e.clientY, moved: 0, started: false }; if (ref.k === 'mod') { const m = modById(ref.id), g = GEO.get(m.id); Object.assign(drag, { y: Math.max(g.Hs, g.T), x: m.x, z: m.z }); drag.p0 = hitPlane(e.clientX, e.clientY, drag.y); } camGoal = null; return; } }
-  drag = { mode: (e.button === 2 || e.shiftKey || e.ctrlKey) ? 'pan' : 'orbit', lx: e.clientX, ly: e.clientY, moved: 0 }; cv.classList.add('grabbing'); camGoal = null;
+  drag = { mode: (e.ctrlKey || e.metaKey) ? 'panv' : (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit', lx: e.clientX, ly: e.clientY, moved: 0 }; cv.classList.add('grabbing'); camGoal = null;
 });
 function nearestSide(px, pz, onlyGround, floors) {
   let best = null;
@@ -1412,11 +1596,17 @@ function dragObj(e) {
   const ref = drag.ref, o = getObj(ref); if (!o) return;
   let txt = '';
   if (ref.k === 'mod') { const p = hitPlane(e.clientX, e.clientY, drag.y); if (!p || !drag.p0) return; const [nx, nz] = magnet(o, drag.x + p.x - drag.p0.x, drag.z + p.z - drag.p0.z); moveMod(o, nx, nz); txt = `${esc(mName(o))}<small>X ${LEN(o.x)} · Z ${LEN(o.z)}</small>`; }
+  else if (o.t === 'roof') { // trascina: si sposta in pianta (si aggancia ai motori); freccia verticale: si alza e si abbassa
+    if (ref.h === 'z') { if (drag.ry == null) drag.ry = o.y; o.y = r2(Math.max(0.5, Math.round((drag.ry - (e.clientY - drag.sy) * cam.r * 0.0016) / 0.05) * 0.05)); txt = `${esc(itemName(o))}<small>quota sotto ${LEN(o.y)} m · sopra ${LEN(o.y + 0.76)} m</small>`; }
+    else { const yt = o.y + 0.76; if (!drag.p0) { drag.p0 = hitPlane(drag.sx, drag.sy, yt); drag.ox = o.x; drag.oz = o.z; } const p = hitPlane(e.clientX, e.clientY, yt); if (!p || !drag.p0) return;
+      o.x = r2(Math.round((drag.ox + p.x - drag.p0.x) / 0.05) * 0.05); o.z = r2(Math.round((drag.oz + p.z - drag.p0.z) / 0.05) * 0.05);
+      const R = roofGeom(o), H = roofHooks(); let best = null; R.corners.forEach(([x, z]) => H.forEach(q => { const d = Math.hypot(q.x - x, q.z - z); if (d < 0.4 && (!best || d < best.d)) best = { d, dx: q.x - x, dz: q.z - z }; }));
+      if (best) { o.x = r2(o.x + best.dx); o.z = r2(o.z + best.dz); } txt = `${esc(itemName(o))}<small>X ${LEN(o.x)} · Z ${LEN(o.z)}${best ? ' · agganciata a un motore' : ''}</small>`; } }
   else if (ref.h != null) { const B = o._B; if (!B) return; const p = hitPlane(e.clientX, e.clientY, B.yc); if (!p) return; const s = (p.x - B.S0[0]) * B.u[0] + (p.z - B.S0[1]) * B.u[1]; const v = snapTo(Math.max(0, Math.min(B.L, s)), [...B.sup, B.L, 0], 0.12); o.hoists[ref.h].p = v; txt = `Motore ${o.hoists[ref.h].kg} kg<small>a ${LEN(v)} m dall'inizio${B.sup.includes(v) ? ' · sull\'appoggio' : v === B.L ? ' · in punta' : ''}</small>`; }
   else if (o.t === 'beam') {
     const g0 = GEO.get(o.mod), p = hitPlane(e.clientX, e.clientY, g0.T); if (!p) return;
     let g = g0; GEO.forEach(gg => { if (p.x >= gg.x0 - 0.1 && p.x <= gg.x1 + 0.1 && p.z >= gg.z0 - 0.1 && p.z <= gg.z1 + 0.1 && Math.abs(gg.T - g0.T) < 3) g = gg; });
-    o.mod = g.m.id; const ax = (o.dir || '+z')[1] === 'z', v = ax ? p.x - g.x0 : p.z - g.z0, lines = (ax ? g.xs.map(x => x - g.x0) : g.zs.map(z => z - g.z0)), mids = lines.slice(1).map((l, i) => (l + lines[i]) / 2);
+    if (o.mod !== g.m.id) { delete o.edge; delete o.y; } o.mod = g.m.id; const ax = (o.dir || '+z')[1] === 'z', v = ax ? p.x - g.x0 : p.z - g.z0, lines = (ax ? g.xs.map(x => x - g.x0) : g.zs.map(z => z - g.z0)), mids = lines.slice(1).map((l, i) => (l + lines[i]) / 2);
     o.u = snapTo(Math.max(0, Math.min(ax ? g.W : g.D, v)), [...lines, ...mids], 0.15); txt = `${esc(itemName(o))}<small>${LEN(o.u)} m dal bordo${lines.some(l => Math.abs(l - o.u) < 0.01) ? ' · sui montanti' : mids.some(l => Math.abs(l - o.u) < 0.01) ? ' · a metà campata' : ''}</small>`;
   } else if (o.t === 'ballast') {
     const p = hitPlane(e.clientX, e.clientY, 0.5); if (!p) return; const c = [];
@@ -1437,11 +1627,13 @@ function dragObj(e) {
 cv.addEventListener('pointermove', e => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (!drag) { const h = handleAt(e.clientX, e.clientY); cv.classList.toggle('onhandle', !!h); handles.forEach(x => x.hover = x === h); dirty = true;
-    if (e.pointerType === 'mouse' && (tool === 'erase' || tool === 'select')) { const t = h ? null : targetAt(e.clientX, e.clientY); if ((t && t.key) !== (hoverT && hoverT.key)) showHover(t); if (tool === 'erase') hoverTip(t, e.clientX, e.clientY, 'clic per eliminare'); }
+    if (e.pointerType === 'mouse' && tool === 'meas') measHover(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse' && (tool === 'erase' || tool === 'select' || tool === 'beam')) { const t = h ? null : targetAt(e.clientX, e.clientY); if ((t && t.key) !== (hoverT && hoverT.key)) showHover(t); if (tool !== 'select') hoverTip(t, e.clientX, e.clientY, tool === 'erase' ? 'clic per eliminare' : 'clic: la putrella sporge oltre questo corrente'); }
     return; }
   if (drag.mode === 'pinch' && ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mm = [(a.x + b.x) / 2, (a.y + b.y) / 2]; cam.r = Math.min(200, Math.max(2, drag.r0 * drag.d0 / Math.max(10, d))); cam.t.copy(drag.t0); panBy(mm[0] - drag.m0[0], mm[1] - drag.m0[1]); applyCam(); return; }
   if (drag.mode === 'pdrag') { drag.moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy); if (drag.moved > 8) { const pc = pieceDragEnd(drag.r, e.clientX, e.clientY); drag.pc = pc; pend = pc ? { r: drag.r, ends: [{ b: pc.b }] } : null; drawGhost(); dirty = true; if (pc) { bubble.innerHTML = `${esc(PNAME(pc))}<small>rilascia per metterlo · ${OWN[lk(pc.L)] === false ? 'non in magazzino' : 'tocca un\'altra rosetta per unirle'}</small>`; bubble.style.display = 'block'; bubble.style.left = e.clientX + 'px'; bubble.style.top = e.clientY + 'px'; } } return; }
   if (drag.mode === 'obj') { drag.moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy); if (drag.moved > 6) { drag.started = true; cv.classList.add('grabbing'); dragObj(e); } return; }
+  if (drag.mode === 'panv') { const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly; drag.lx = e.clientX; drag.ly = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); const k = cam.r * 0.0016, right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0); cam.t.addScaledVector(right, -dx * k); cam.t.y = Math.max(-5, cam.t.y + dy * k); applyCam(); return; } // Ctrl + trascina: sposta in verticale
   if (drag.mode === 'orbit' || drag.mode === 'pan') {
     const dx = e.clientX - drag.lx, dy = e.clientY - drag.ly; drag.lx = e.clientX; drag.ly = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.mode === 'orbit') { cam.th -= dx * 0.006; cam.ph = Math.min(Math.PI / 2 - 0.02, Math.max(0.0001, cam.ph - dy * 0.006)); if (view !== '3d') { view = '3d'; document.querySelectorAll('#dock [data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === '3d')); } } else panBy(dx, dy);
@@ -1480,6 +1672,9 @@ function endPtr(e) {
   else if (drag.mode === 'orbit' && drag.moved < 6) {
     const hit = pick(e.clientX, e.clientY), gp = hitPlane(e.clientX, e.clientY, 0);
     if (tool === 'select') { showHover(null); if (hit) select(hit.object.userData); else if (selO) { selO = null; rebuild(); } }
+    else if (tool === 'meas') measTap(e.clientX, e.clientY);
+    else if (tool === 'roof') { const p = gp || (hit && hit.point); if (p) { const id = S.nid++, rf = { id, t: 'roof', nw: TO.rnw === 5 ? 5 : 6, x: r2(p.x), z: r2(p.z), y: 6 }; S.items.push(rf); if (roofHooks().length >= 4) roofCenter(rf); selO = { k: 'item', id }; commit(); rebuild(); } }
+    else if (tool === 'beam') { const t = targetAt(e.clientX, e.clientY); showHover(null); bubble.style.display = 'none'; if (t) beamFromLedger(PICKSEG.find(q => q.key === t.key)); else flash('Tocca un corrente dritto (non una diagonale): la putrella lo attraversa e sporge oltre.'); }
     else if (tool === 'erase') { const t = targetAt(e.clientX, e.clientY);
       if (!t) { armT = null; showHover(null); bubble.style.display = 'none'; }
       else if (e.pointerType === 'mouse' || (armT && armT.key === t.key)) doErase(t);
@@ -1495,7 +1690,16 @@ function endPtr(e) {
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !drag && !armT) { showHover(null); bubble.style.display = 'none'; } });
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 function panBy(dx, dy) { const k = cam.r * 0.0016, right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0), fwd = cam.ph < 0.05 ? new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1) : new THREE.Vector3().crossVectors(UP, right).normalize(); cam.t.addScaledVector(right, -dx * k).addScaledVector(fwd, dy * k); }
-cv.addEventListener('wheel', e => { e.preventDefault(); camGoal = null; cam.r = Math.min(200, Math.max(2, cam.r * Math.exp(e.deltaY * 0.0012))); applyCam(); }, { passive: false });
+// zoom verso il punto sotto il mouse: target e camera si avvicinano a quel punto, che resta fermo sullo schermo
+function zoomAt(cx, cy, f) {
+  const r1 = Math.min(200, Math.max(1.5, cam.r * f)); f = r1 / cam.r; if (Math.abs(f - 1) < 1e-6) return;
+  pickG.updateMatrixWorld(true); setRay(cx, cy); let P = null;
+  const h = ray.intersectObjects(pickG.children, false)[0]; if (h) P = h.point;
+  if (!P) { const v = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v) && v.distanceTo(camera.position) < cam.r * 4) P = v; }
+  if (!P) { const v = new THREE.Vector3(), n = camera.getWorldDirection(new THREE.Vector3()); if (ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, cam.t), v)) P = v; }
+  if (P) cam.t.sub(P).multiplyScalar(f).add(P); cam.r = r1; applyCam();
+}
+cv.addEventListener('wheel', e => { e.preventDefault(); camGoal = null; zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0012))); }, { passive: false });
 setTimeout(() => $('hint').style.opacity = 0, 10000);
 
 // =============== pannello destro, file, fogli ===============
@@ -1511,7 +1715,42 @@ $('bSave').onclick = () => { const B = bounds(); saveJsonFile(JSON.parse(clean()
 $('bOpen').onclick = async () => { const f = await pickFile('.json,application/json'); if (!f) return; try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.mods)) throw 0; S = migrate(Object.assign(DEF_STATE(), o)); selO = null; commit(); rebuild(); fitView(view, true); } catch (_) { alert('File non valido.'); } };
 function snapshot() { handles.forEach(h => h.g.visible = false); overlay.visible = false; $('labels').style.display = 'none'; renderer.render(scene, camera); const url = cv.toDataURL('image/png'); overlay.visible = true; placeHandles(); $('labels').style.display = ''; dirty = true; return url; }
 $('bPng').onclick = () => { const url = snapshot(), B = bounds(), a = document.createElement('a'); a.href = url; a.download = `palco_${LEN(B.x1 - B.x0)}x${LEN(B.z1 - B.z0)}.png`.replace(/,/g, '-'); a.click(); };
-$('bPrint').onclick = () => { const img = snapshot(), B = bounds(); $('print').innerHTML = `<h2 style="margin:0 0 4px">Struttura ${LEN(B.x1 - B.x0)} × ${LEN(B.z1 - B.z0)} m · ${S.mods.length} moduli · ${fm(BOMR.tot, 0)} kg</h2><p style="margin:0 0 10px;color:#555">${S.mods.map(m => `${esc(mName(m))}: ${m.cols.map(LEN).join('+')} × ${m.rows.map(LEN).join('+')} m, cima ${LEN(m.H)} m`).join(' · ')}${S.items.filter(i => i.t === 'floor').map(f => ` · ${TOPS[f.kind].n} a ${LEN(f.y + TOPS[f.kind].thk)} m`).join('')}</p><img src="${img}"><div style="margin-top:10px">${$('msgs').innerHTML}</div><table style="margin-top:12px;width:100%"><thead><tr><th>Pezzo</th><th>Misura</th><th class="n">Q.tà (pz)</th><th class="n">Peso (kg)</th></tr></thead><tbody>${$('bom').innerHTML}</tbody></table>`; setTimeout(() => print(), 100); };
+$('bPrint').onclick = () => {
+  const img = snapshot(), B = bounds(), head = `<h2 style="margin:0 0 4px">Struttura ${LEN(B.x1 - B.x0)} × ${LEN(B.z1 - B.z0)} m · ${S.mods.length} moduli · ${fm(BOMR.tot, 0)} kg</h2><p style="margin:0 0 10px;color:#555">${S.mods.map(m => `${esc(mName(m))}: ${m.cols.map(LEN).join('+')} × ${m.rows.map(LEN).join('+')} m, cima ${LEN(m.H)} m`).join(' · ')}${S.items.filter(i => i.t === 'floor').map(f => ` · ${TOPS[f.kind].n} a ${LEN(f.y + TOPS[f.kind].thk)} m`).join('')}</p>`;
+  const bom = `<img src="${img}"><div style="margin-top:10px">${$('msgs').innerHTML}</div><table style="margin-top:12px;width:100%"><thead><tr><th>Pezzo</th><th>Misura</th><th class="n">Q.tà (pz)</th><th class="n">Peso (kg)</th></tr></thead><tbody>${$('bom').innerHTML}</tbody></table>`;
+  $('print').innerHTML = head + bom + guideHtml(); setTimeout(() => print(), 300);
+};
+// =============== guida al montaggio (in stampa) ===============
+function feetPlan() { // pianta dei piedi: lettere per le file in larghezza, numeri per quelle in profondità
+  const xs = [...new Set(FEET.map(f => Math.round(f.x * 100)))].sort((a, b) => a - b), zs = [...new Set(FEET.map(f => Math.round(f.z * 100)))].sort((a, b) => a - b);
+  const col = (i) => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(65 + i - 26), nameOf = (f) => col(xs.indexOf(Math.round(f.x * 100))) + (zs.indexOf(Math.round(f.z * 100)) + 1);
+  const x0 = xs[0] / 100, x1 = xs[xs.length - 1] / 100, z0 = zs[0] / 100, z1 = zs[zs.length - 1] / 100, W = 1400, pad = 70, sc = Math.min((W - 2 * pad) / Math.max(1, x1 - x0), 900 / Math.max(1, z1 - z0)), H = Math.round((z1 - z0) * sc + 2 * pad + 30);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), P = (x, z) => [pad + (x - x0) * sc, pad + (z - z0) * sc];
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.strokeStyle = '#ccc'; g.lineWidth = 2;
+  S.mods.filter(m => !m.base).forEach(m => { const q = GEO.get(m.id); if (!q) return; const [a, b] = P(q.x0, q.z0), [e, d] = P(q.x1, q.z1); g.strokeRect(a, b, e - a, d - b); q.xs.forEach(x => { const [u] = P(x, 0); g.beginPath(); g.moveTo(u, b); g.lineTo(u, d); g.stroke(); }); q.zs.forEach(z => { const [, v] = P(0, z); g.beginPath(); g.moveTo(a, v); g.lineTo(e, v); g.stroke(); }); });
+  g.fillStyle = '#333'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; xs.forEach((x, i) => { const [u] = P(x / 100, 0); g.fillText(col(i), u, pad - 34); }); g.textAlign = 'right'; zs.forEach((z, i) => { const [, v] = P(0, z / 100); g.fillText(String(i + 1), pad - 30, v + 7); });
+  g.textAlign = 'center'; g.font = '16px sans-serif'; g.fillStyle = '#777'; g.fillText('▼ fronte palco ▼', W / 2, H - 12);
+  FEET.forEach(f => { const [u, v] = P(f.x, f.z); g.beginPath(); g.arc(u, v, 11, 0, 7); g.fillStyle = f.nc ? '#ff8a1f' : f.low.length ? '#2f7bd6' : '#9aa1ab'; g.fill(); if (f.nb !== 1) { g.fillStyle = '#000'; g.font = 'bold 13px sans-serif'; g.fillText(String(f.nb), u, v + 5); }
+    if (f.nc || f.low.length) { g.font = 'bold 14px sans-serif'; g.fillStyle = '#000'; g.fillText(f.low.map(HN).join('+'), u, v - 16); } });
+  return { url: c.toDataURL('image/png'), nameOf };
+}
+function guideHtml() {
+  if (!FEET.length) return '';
+  const { url, nameOf } = feetPlan(), groups = new Map();
+  FEET.forEach(f => { const k = `${f.nc ? 'Senza bicchiere' : 'Bicchiere'}|${f.low.length ? f.low.map(HN).join(' + ') : '—'}|${f.nb}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+  const rows = [...groups.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, fs]) => { const [cb, low, nb] = k.split('|'); return `<tr><td><b>${cb}</b></td><td>${low}</td><td>${nb}</td><td class="n">${fs.length}</td><td style="font-size:11px">${fs.map(nameOf).sort((a, b) => a.localeCompare(b, 'it', { numeric: true })).join(' ')}${TERR ? `<br><span style="color:#777">dislivello ${Math.round(Math.min(...fs.map(f => f.dz)) * 100)}…${Math.round(Math.max(...fs.map(f => f.dz)) * 100)} cm</span>` : ''}</td></tr>`; }).join('');
+  // immagini 3D passo per passo con lo slider del montaggio
+  const c = $('cut'), keep = c.value, shots = [], idx = STEPS.map((s, i) => i), pickI = idx.length <= 5 ? idx : [0, 1, Math.round((idx.length - 1) / 2), idx.length - 2, idx.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+  pickI.forEach(i => { c.value = i; rebuild(); renderer.render(scene, camera); const was = overlay.visible; overlay.visible = false; $('labels').style.display = 'none'; renderer.render(scene, camera); shots.push([STEPS[i].t, cv.toDataURL('image/jpeg', 0.82)]); overlay.visible = was; $('labels').style.display = ''; });
+  c.value = keep; rebuild();
+  const stepTxt = (t, i) => i === 0 ? 'Piedi: tavolette, basette e (dove indicato) bicchieri. I piedi arancioni vanno senza bicchiere: il montante corto si infila direttamente sulla basetta.' : t === 'Tutto' ? 'Struttura completa.' : 'Correnti e diagonali fino a questo livello; i giunti tra i montanti sono 1 m sopra i correnti (in arancione).';
+  return `<div style="page-break-before:always"></div><h2>Guida al montaggio</h2>
+    <h3>1 · Piedi</h3><p style="margin:0 0 6px">Vista dall'alto, fronte palco in basso. <span style="color:#9aa1ab">●</span> bicchiere + colonna normale · <span style="color:#2f7bd6">●</span> bicchiere + montanti corti sotto · <span style="color:#ff8a1f">●</span> <b>senza bicchiere</b> (montante direttamente sulla basetta). Il numero nel pallino = tavolette da 18 mm se diverse da 1; sopra il pallino i montanti corti da mettere per primi.${TERR ? ' Terreno: 0 = punto più alto.' : ''}</p>
+    <img src="${url}" style="border:1px solid #ccc">
+    <table style="margin-top:10px;width:100%"><thead><tr><th>Piede</th><th>Montanti corti sotto</th><th>Tavolette</th><th class="n">N.</th><th>Dove (colonna e fila)</th></tr></thead><tbody>${rows}</tbody></table>
+    <p style="margin:6px 0 0;font-size:12px">Poi su ogni colonna: H3, H2 … e si chiude con H3 o H2 (mai H1); giunto 1 m sopra i correnti, con i bulloni.</p>
+    ${shots.map(([t, u], i) => `<div style="page-break-inside:avoid;margin-top:14px"><h3>${i + 2} · ${esc(t)}</h3><p style="margin:0 0 6px">${stepTxt(t, i)}</p><img src="${u}"></div>`).join('')}`;
+}
 function closeSheets() { ['left', 'right'].forEach(id => $(id).classList.add('mclosed')); document.body.classList.remove('sheet'); document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on')); }
 function openSheet(id) { if (!isMobile()) return; closeSheets(); $(id).classList.remove('mclosed'); document.body.classList.add('sheet'); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === id)); }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
