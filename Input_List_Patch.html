@@ -860,11 +860,11 @@ function renderAll() { renderSb(); renderIns(); renderOuts(); renderMat(); }
 // Il tool controlla il file ogni pochi secondi e unisce le modifiche (per riga e per campo).
 const G = { client: '495843363700-6es4qjruirn6ogdrs4kdt2cl1h1v0rf2.apps.googleusercontent.com', key: 'AIzaSyDWn_1MjJPv96s0gftgej0hdFoLmBsrYXg', app: '495843363700', scope: 'https://www.googleapis.com/auth/drive.file' };
 const API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
-const SY = Object.assign({ id: null, name: '', ver: null, base: null }, store.get('il_drive', {}));
+const SY = Object.assign({ id: null, name: '', ver: null, rev: null, base: null }, store.get('il_drive', {}));
 let gTok = null, gExp = 0, gUser = null, gTC = null, gBusy = false, gDirty = false, gState = '', gErr = '', gWho = null, gTimer = null, gPerms = null;
 const gOpenId = new URLSearchParams(location.search).get('drive');
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const saveSY = () => store.set('il_drive', SY.id ? { id: SY.id, name: SY.name, ver: SY.ver, base: SY.base } : {});
+const saveSY = () => store.set('il_drive', SY.id ? { id: SY.id, name: SY.name, ver: SY.ver, rev: SY.rev, base: SY.base } : {});
 const online = () => location.protocol === 'https:' || location.hostname === 'localhost';
 function loadJs(src) { return new Promise((ok, ko) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = () => ko(new Error('Non riesco a caricare i servizi Google (sei offline?)')); document.head.appendChild(s); }); }
 const tokOk = () => gTok && Date.now() < gExp - 60000;
@@ -887,14 +887,14 @@ const fname = () => `InputList ${(D.show.event || 'evento').replace(/[\\/:*?"<>|
 async function gCreate() {
   const b = 'b' + rid(), meta = { name: fname(), mimeType: 'application/json', appProperties: { tool: 'inputlist' } };
   const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(D)}\r\n--${b}--`;
-  const r = await (await gf(`${UP}?uploadType=multipart&fields=id,name,version`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body })).json();
-  Object.assign(SY, { id: r.id, name: r.name, ver: r.version, base: clone(D) }); gDirty = false; saveSY(); gPerms = null; gStart();
+  const r = await (await gf(`${UP}?uploadType=multipart&fields=id,name,version,headRevisionId`, { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body })).json();
+  Object.assign(SY, { id: r.id, name: r.name, ver: r.version, rev: r.headRevisionId, base: clone(D) }); gDirty = false; saveSY(); gPerms = null; gStart();
 }
 async function gLink(id, name) { // apre un file dal Drive e lo usa come lista
-  const m = await (await gf(`${API}/${id}?fields=name,version`)).json(), d = await (await gf(`${API}/${id}?alt=media`)).json();
+  const m = await (await gf(`${API}/${id}?fields=name,version,headRevisionId`)).json(), d = await (await gf(`${API}/${id}?alt=media`)).json();
   if (!d || !d.ins || !d.sb) throw new Error('Questo file non è una lista dell\'Input List.');
   D = ensureIds(migrate(d)); store.set('il_data', D); loadShow(); renderAll();
-  Object.assign(SY, { id, name: m.name || name, ver: m.version, base: clone(D) }); gDirty = false; saveSY(); gPerms = null; gStart();
+  Object.assign(SY, { id, name: m.name || name, ver: m.version, rev: m.headRevisionId, base: clone(D) }); gDirty = false; saveSY(); gPerms = null; gStart();
 }
 // ---- unione delle modifiche: base = ultima versione comune, loc = questo dispositivo, rem = Drive
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -902,31 +902,51 @@ const pick3 = (b, l, r) => same(l, b) ? r : l;
 function mergeRows(b, l, r) {
   const B = new Map(b.map(x => [x._id, x])), L = new Map(l.map(x => [x._id, x])), R = new Map(r.map(x => [x._id, x])), out = [];
   r.forEach(rr => { const bb = B.get(rr._id), ll = L.get(rr._id); if (!ll && bb) return; if (!ll || !bb) return out.push(rr);
-    const o = {}; new Set([...Object.keys(bb), ...Object.keys(ll), ...Object.keys(rr)]).forEach(k => o[k] = pick3(bb[k], ll[k], rr[k])); out.push(o); });
+    const o = {}; new Set([...Object.keys(rr), ...Object.keys(ll), ...Object.keys(bb)]).forEach(k => o[k] = pick3(bb[k], ll[k], rr[k])); out.push(o); });
   l.forEach((ll, i) => { if (B.has(ll._id) || R.has(ll._id)) return; const prev = i ? l[i - 1]._id : null, at = prev ? out.findIndex(x => x._id === prev) : -1; out.splice(at + 1, 0, ll); });
   return out;
 }
 function mergeDoc(b, l, r) {
-  const o = clone(r); o.show = {}; new Set([...Object.keys(b.show || {}), ...Object.keys(l.show || {}), ...Object.keys(r.show || {})]).forEach(k => o.show[k] = pick3((b.show || {})[k], (l.show || {})[k], (r.show || {})[k]));
+  const o = clone(r); o.show = {}; new Set([...Object.keys(r.show || {}), ...Object.keys(l.show || {}), ...Object.keys(b.show || {})]).forEach(k => o.show[k] = pick3((b.show || {})[k], (l.show || {})[k], (r.show || {})[k]));
   ['sb', 'ins', 'outs'].forEach(k => o[k] = mergeRows(b[k] || [], l[k] || [], r[k] || [])); return o;
 }
 const typing = () => { const a = document.activeElement; return a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && !a.closest('#gSec'); };
 async function gSync() {
   if (!SY.id || gBusy || !navigator.onLine || !tokOk()) return gRender(); gBusy = true; gState = 'busy'; gRender();
   try {
-    const m = await (await gf(`${API}/${SY.id}?fields=name,version,lastModifyingUser(displayName,me)`)).json(); SY.name = m.name;
+    const m = await (await gf(`${API}/${SY.id}?fields=name,version,headRevisionId,lastModifyingUser(displayName,me)`)).json(); SY.name = m.name;
     if (m.version !== SY.ver) {
-      if (typing() && !gDirty) { gState = 'wait'; return; } // aspetto che finisci di scrivere
       const rem = ensureIds(migrate(await (await gf(`${API}/${SY.id}?alt=media`)).json()));
       const merged = gDirty && SY.base ? mergeDoc(SY.base, D, rem) : rem;
-      if (!same(merged, D)) { D = merged; store.set('il_data', D); if (!typing()) { loadShow(); renderAll(); } }
-      SY.base = clone(rem); SY.ver = m.version; gWho = m.lastModifyingUser && !m.lastModifyingUser.me ? m.lastModifyingUser.displayName : gWho;
+      if (!same(merged, D)) { D = merged; store.set('il_data', D); keepCursor(() => { loadShow(); renderAll(); }); }
+      SY.base = clone(rem); SY.ver = m.version; SY.rev = m.headRevisionId; gWho = m.lastModifyingUser && !m.lastModifyingUser.me ? m.lastModifyingUser.displayName : gWho;
       gDirty = !same(D, rem);
     }
-    if (gDirty) { const r = await (await gf(`${UP}/${SY.id}?uploadType=media&fields=version`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(D) })).json(); SY.ver = r.version; SY.base = clone(D); gDirty = false; }
+    if (gDirty) {
+      const sent = clone(D), b0 = SY.base, rev0 = SY.rev; gDirty = false;
+      const r = await (await gf(`${UP}/${SY.id}?uploadType=media&fields=version,headRevisionId`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })).json();
+      SY.ver = r.version; SY.rev = r.headRevisionId; SY.base = sent;
+      // controllo: qualcun altro ha salvato nello stesso istante? Le sue versioni stanno tra la mia base e la mia: le recupero e le unisco
+      if (rev0 && b0) {
+        const revs = ((await (await gf(`${API}/${SY.id}/revisions?fields=revisions(id)&pageSize=1000`)).json()).revisions || []).map(x => x.id);
+        const i0 = revs.indexOf(rev0), mid = i0 < 0 ? [] : revs.slice(i0 + 1).filter(id => id !== r.headRevisionId);
+        for (const id of mid) { const t = ensureIds(migrate(await (await gf(`${API}/${SY.id}/revisions/${id}?alt=media`)).json())); D = mergeDoc(b0, D, t); }
+        if (mid.length) { store.set('il_data', D); keepCursor(() => { loadShow(); renderAll(); }); }
+      }
+      if (!same(D, sent)) { gDirty = true; syncDirty(); }
+    }
     saveSY(); gState = 'ok'; gErr = '';
-  } catch (e) { gState = e.message === 'auth' ? 'auth' : 'err'; gErr = e.message === '404' ? 'Il file non è più raggiungibile (eliminato o non più condiviso con te).' : e.message; }
+  } catch (e) { if (SY.base && !same(D, SY.base)) gDirty = true; gState = e.message === 'auth' ? 'auth' : 'err'; gErr = e.message === '404' ? 'Il file non è più raggiungibile (eliminato o non più condiviso con te).' : e.message; }
   finally { gBusy = false; gRender(); }
+}
+// ridisegna senza perdere la cella in cui stai scrivendo (stessa tabella, riga, colonna e posizione del cursore)
+function keepCursor(fn) {
+  const a = document.activeElement, tb = a && a.closest('tbody[id]'), tr = a && a.closest('tr');
+  if (!tb || !a.dataset.k) { if (!typing()) fn(); return; }
+  const i = [...tb.children].indexOf(tr), k = a.dataset.k, s0 = a.selectionStart, s1 = a.selectionEnd, sx = tb.closest('.scroll') && tb.closest('.scroll').scrollLeft;
+  fn(); const row = $(tb.id).children[i], f = row && row.querySelector(`[data-k="${k}"]`);
+  if (f) { f.focus({ preventScroll: true }); try { if (s0 != null) f.setSelectionRange(s0, s1); } catch (e) {} }
+  const sc = $(tb.id).closest('.scroll'); if (sc && sx != null) sc.scrollLeft = sx;
 }
 function syncDirty() { if (!SY.id) return; gDirty = true; clearTimeout(syncDirty.t); syncDirty.t = setTimeout(gSync, 1200); }
 function gStart() { clearInterval(gTimer); gTimer = setInterval(() => { if (document.visibilityState === 'visible') gSync(); }, 4000); gSync(); }
