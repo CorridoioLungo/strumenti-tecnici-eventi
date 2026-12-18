@@ -107,6 +107,9 @@
   input.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .12s; } input.sw:checked { background: var(--accent); } input.sw:checked::after { left: 20px; }
   td select.sbc { font-weight: 600; border: 0; min-width: 76px; }
   .prcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; } .prc { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; } .prc button { align-self: flex-start; margin-top: 4px; }
+  dialog#mixDlg { width: min(860px, calc(100vw - 24px)); background: var(--panel2); color: var(--text); border: 1px solid #3a3f46; border-radius: 14px; padding: 16px 18px; } dialog#mixDlg::backdrop { background: rgba(0,0,0,.55); }
+  .dlgH { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 17px; }
+  #mixPrev { font-size: 12px; } #mixPrev td, #mixPrev th { padding: 4px 6px; white-space: nowrap; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #2c3138; color: var(--text); border: 1px solid #3a3f46; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); z-index: 50; box-shadow: 0 8px 24px rgba(0,0,0,.4); } .toast:empty { display: none; }
   @media (max-width: 760px) {
     .top, .steps, .wrap { padding-left: 12px; padding-right: 12px; } .keys { display: none; }
@@ -168,7 +171,7 @@
     <button class="tb" id="bShare">Condividi</button>
     <div class="dd"><button class="tb" data-dd aria-haspopup="true">File ▾</button><div class="menu right">
       <button id="saveFile">Salva file</button><button id="openFile">Apri file</button><hr>
-      <button id="csvOut">Esporta CSV (per Fogli o Excel)</button><button id="csvIn">Importa CSV</button><hr>
+      <button id="csvOut">Esporta CSV (per Fogli o Excel)</button><button id="csvIn">Importa CSV</button><button id="mixIn">Importa patch dal mixer…</button><hr>
       <button id="clearAll" class="danger-t">Nuova lista</button></div></div>
     <div class="dd"><button class="tb pri" data-dd aria-haspopup="true">Stampa ▾</button><div class="menu right">
       <button id="prAll">Input list completa</button><button id="prMon">Patch palco</button><button id="prFoh">Patch sala</button></div></div>
@@ -271,6 +274,17 @@
    <section class="box"><h2>Materiale da caricare</h2><div class="mat" id="mat"></div></section>
  </aside>
 </div>
+<dialog id="mixDlg" aria-labelledby="mixT">
+  <div class="dlgH"><b id="mixT">Importa la patch dal mixer</b><button class="x" id="mixX" aria-label="Chiudi">✕</button></div>
+  <p class="note" id="mixFmt" style="margin:0 0 10px"></p>
+  <div class="row">
+    <label>Questo file viene dal mixer di <select id="mixDesk"><option value="mon">Palco (patch fisica: socket → canali)</option><option value="foh">Sala (flussi in arrivo → canali)</option></select></label>
+    <label>Nella lista <select id="mixMode"><option value="upd">Aggiorna e aggiungi (tiene microfoni, aste, note)</option><option value="rep">Sostituisci tutto</option></select></label>
+  </div>
+  <div id="mixMap" class="row" style="margin-top:8px"></div>
+  <div class="scroll" style="margin-top:10px;max-height:260px;overflow:auto"><table id="mixPrev"></table></div>
+  <div class="bar" style="justify-content:flex-end;margin-bottom:0"><button class="ghost" id="mixNo">Annulla</button><button id="mixGo">Importa</button></div>
+</dialog>
 <div id="msg" class="toast" role="status"></div>
 </main>
 <div id="printArea"></div>
@@ -709,6 +723,71 @@ addEventListener('afterprint', () => document.body.classList.remove('printing'))
 $('prAll').addEventListener('click', () => doPrint('all'));
 $('prMon').addEventListener('click', () => doPrint('mon'));
 $('prFoh').addEventListener('click', () => doPrint('foh'));
+
+// ---------- import della patch esportata dai mixer ----------
+// A&H dLive / Avantis (Director, CSV Import/Export): sezione [Channels], righe "Input, n°, nome, colore, tipo socket, n° socket, lato, gain, pad, +48v".
+// Altri mixer: CSV qualsiasi, scegli tu le colonne (canale, nome, stagebox/tipo, socket, 48V).
+let MIX = null;
+const MIXF = [['ch', 'Canale', /^(ch|chan|channel|canale|input ?(no|n°|#)?|n°|#|no\.?)$/i], ['name', 'Nome', /name|nome|label|etichetta/i], ['sb', 'Stagebox / tipo', /socket type|stage ?box|rack|tipo|device|source type|port type/i], ['sock', 'Socket / flusso', /socket( no| n°|#)?$|socket no|input port|port|presa|socket$|patch|source( no)?$/i], ['ph', '48V', /48|phantom|ph\b/i]];
+function mixParse(text) {
+  const rows = parseCsv(text).filter(r => r.some(c => String(c).trim()));
+  const ci = rows.findIndex(r => /^\[channels\]$/i.test(String(r[0]).trim()));
+  if (ci >= 0) { // Allen & Heath Director
+    const out = []; for (let i = ci + 1; i < rows.length && !/^\[/.test(String(rows[i][0]).trim()); i++) { const r = rows[i]; if (!/^input$/i.test(String(r[0]).trim())) continue;
+      const st = String(r[4] || '').trim(); const nm = String(r[2] || '').trim(), un = !st || /^unassigned$/i.test(st); if (un && (!nm || /^(ip|in|ch|input)\s*\d+$/i.test(nm) || nm === String(r[1]).trim())) continue; // canali vuoti: saltati
+      out.push({ ch: String(r[1] || '').trim(), name: nm, sb: un ? '' : st, sock: un ? '' : String(r[5] || '').trim(), ph: /^on$/i.test(String(r[9] || '').trim()) }); }
+    return { kind: 'ah', fmt: `Allen & Heath dLive / Avantis (Director): ${out.length} canali di ingresso.`, recs: out };
+  }
+  const hi = Math.max(0, rows.findIndex(r => r.filter(c => String(c).trim() && isNaN(+c)).length >= 2)), head = rows[hi].map(c => String(c).trim()), data = rows.slice(hi + 1);
+  const map = {}; MIXF.forEach(([k, , re]) => { const j = head.findIndex((h, j) => re.test(h) && !Object.values(map).includes(j)); map[k] = j; });
+  return { kind: 'gen', fmt: `Formato non riconosciuto: scegli quale colonna è cosa (${data.length} righe).`, head, data, map };
+}
+function mixRecs() {
+  if (MIX.kind === 'ah') return MIX.recs;
+  const g = (r, k) => MIX.map[k] >= 0 ? String(r[MIX.map[k]] ?? '').trim() : '';
+  return MIX.data.map(r => ({ ch: g(r, 'ch'), name: g(r, 'name'), sb: g(r, 'sb'), sock: g(r, 'sock'), ph: /^(on|si|sì|yes|y|x|1|true|48)/i.test(g(r, 'ph')) })).filter(r => r.name || r.sock || r.ch);
+}
+function mixShow() {
+  $('mixFmt').textContent = MIX.fmt;
+  $('mixMap').innerHTML = MIX.kind === 'gen' ? MIXF.map(([k, lab]) => `<label>${lab}<select data-m="${k}"><option value="-1">—</option>${MIX.head.map((h, j) => `<option value="${j}" ${MIX.map[k] === j ? 'selected' : ''}>${esc(h || 'colonna ' + (j + 1))}</option>`).join('')}</select></label>`).join('') : '';
+  $('mixMap').querySelectorAll('[data-m]').forEach(s => s.onchange = () => { MIX.map[s.dataset.m] = +s.value; mixPrev(); });
+  mixPrev();
+}
+function mixPrev() {
+  const foh = $('mixDesk').value === 'foh', rs = mixRecs();
+  $('mixPrev').innerHTML = `<thead><tr><th>Ch ${foh ? 'sala' : 'palco'}</th><th>Nome</th>${foh ? `<th>${esc(D.show.link)}</th>` : '<th>Stagebox</th><th>Socket</th><th>48V</th>'}</tr></thead><tbody>${rs.slice(0, 60).map(r => `<tr><td>${esc(r.ch)}</td><td>${esc(r.name)}</td>${foh ? `<td>${esc(r.sock)}</td>` : `<td>${esc(r.sb)}</td><td>${esc(r.sock)}</td><td>${r.ph ? '48V' : ''}</td>`}</tr>`).join('')}</tbody>`;
+  $('mixGo').textContent = `Importa ${rs.length} canali`;
+}
+function mixApply() {
+  const foh = $('mixDesk').value === 'foh', rep = $('mixMode').value === 'rep', rs = mixRecs(); if (!rs.length) return;
+  if (rep) { D.ins = []; }
+  let add = 0, upd = 0; const norm = (v) => String(v || '').trim().toLowerCase();
+  rs.forEach(r => {
+    let row;
+    if (!foh) { row = D.ins.find(x => String(x.chMon) === r.ch && r.ch) || D.ins.find(x => r.name && norm(x.src) === norm(r.name)); }
+    else { row = D.ins.find(x => r.sock && String(x.link) === r.sock) || D.ins.find(x => r.name && norm(x.src) === norm(r.name)); }
+    if (!row) { row = newIn(); D.ins.push(row); add++; } else upd++;
+    if (r.name && (!row.src || rep || !foh)) row.src = r.name;
+    if (!foh) { row.chMon = r.ch; if (r.sb) { row.sb = r.sb; row.sbIn = r.sock; } row.ph = r.ph || (row.ph && !r.sb); }
+    else { row.chFoh = r.ch; if (r.sock) row.link = r.sock; }
+  });
+  if (!foh) { // stagebox nuovi
+    const mx = {}; rs.forEach(r => { if (r.sb) mx[r.sb] = Math.max(mx[r.sb] || 0, +r.sock || 0); });
+    Object.entries(mx).forEach(([n, m]) => { const s = D.sb.find(x => x.name === n); if (!s) D.sb.push({ name: n, model: /mixrack/i.test(n) ? 'MixRack' : '', ins: Math.max(16, Math.ceil(m / 16) * 16), outs: 8 }); else if (m > s.ins) s.ins = Math.ceil(m / 16) * 16; });
+    D.ins.sort((a, b) => (parseInt(a.chMon, 10) || 1e9) - (parseInt(b.chMon, 10) || 1e9));
+  }
+  save(); renderAll(); $('mixDlg').close(); setTab('in');
+  $('msg').textContent = `Patch importata: ${upd} canali aggiornati, ${add} aggiunti. Controlla microfoni e 48V nella tabella.`;
+}
+$('mixIn').addEventListener('click', async () => {
+  const f = await pickFile('.csv,.txt,text/csv'); if (!f) return;
+  try { MIX = mixParse(await f.text()); } catch (e) { $('msg').textContent = 'Non riesco a leggere questo file.'; return; }
+  if (MIX.kind === 'gen' && !MIX.head.length) { $('msg').textContent = 'Il file è vuoto.'; return; }
+  $('mixMode').value = D.ins.length ? 'upd' : 'rep'; mixShow(); $('mixDlg').showModal();
+});
+$('mixDesk').addEventListener('change', mixPrev);
+$('mixGo').addEventListener('click', mixApply);
+['mixNo', 'mixX'].forEach(id => $(id).addEventListener('click', () => $('mixDlg').close()));
 
 // ---------- file ----------
 $('saveFile').addEventListener('click', () => saveJsonFile(D, `InputList_${(D.show.event || 'evento').replace(/[^\w\- ]+/g, '').trim() || 'evento'}.json`));
