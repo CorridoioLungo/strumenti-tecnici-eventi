@@ -385,7 +385,8 @@ function csvEscape(v) { v = v == null ? '' : String(v); return /[;"\n]/.test(v) 
 function toCsv(rows) { return '﻿' + rows.map(r => r.map(csvEscape).join(';')).join('\r\n'); }
 function parseCsv(text) {
   text = text.replace(/^﻿/, '');
-  const sep = (text.split('\n')[0].match(/;/g) || []).length >= (text.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  // il separatore si ricava dalla prima riga che ne contiene uno (nei file dei mixer la prima può essere solo "[Channels]")
+  const l0 = text.split('\n').find(l => /[;,]/.test(l)) || '', sep = (l0.match(/;/g) || []).length >= (l0.match(/,/g) || []).length ? ';' : ',';
   const rows = []; let row = [], cur = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -762,10 +763,12 @@ function mixApply() {
   const foh = $('mixDesk').value === 'foh', rep = $('mixMode').value === 'rep', rs = mixRecs(); if (!rs.length) return;
   if (rep) { D.ins = []; }
   let add = 0, upd = 0; const norm = (v) => String(v || '').trim().toLowerCase();
+  // ogni riga si abbina a un solo canale del file: prima per numero, poi per nome (più canali possono avere lo stesso nome)
+  const used = new Set(), hit = new Map(), match = (r, ok) => { const x = !hit.has(r) && D.ins.find(x => !used.has(x) && ok(x)); if (x) { used.add(x); hit.set(r, x); } };
+  rs.forEach(r => match(r, x => foh ? r.sock && String(x.link) === r.sock : r.ch && String(x.chMon) === r.ch));
+  rs.forEach(r => match(r, x => r.name && norm(x.src) === norm(r.name)));
   rs.forEach(r => {
-    let row;
-    if (!foh) { row = D.ins.find(x => String(x.chMon) === r.ch && r.ch) || D.ins.find(x => r.name && norm(x.src) === norm(r.name)); }
-    else { row = D.ins.find(x => r.sock && String(x.link) === r.sock) || D.ins.find(x => r.name && norm(x.src) === norm(r.name)); }
+    let row = hit.get(r);
     if (!row) { row = newIn(); D.ins.push(row); add++; } else upd++;
     if (r.name && (!row.src || rep || !foh)) row.src = r.name;
     if (!foh) { row.chMon = r.ch; if (r.sb) { row.sb = r.sb; row.sbIn = r.sock; } row.ph = r.ph || (row.ph && !r.sb); }
