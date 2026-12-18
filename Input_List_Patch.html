@@ -102,6 +102,8 @@
   .tbl table { border-radius: 12px; }
   #inRows tr:hover td, #outRows tr:hover td { background: #20242a; }
   .foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; } .add { border-style: dashed; }
+  td.ctl { white-space: nowrap; } .rb { width: 30px; height: 30px; padding: 0; margin-left: 3px; font-size: 14px; position: relative; } .rb.fill { border-color: var(--accent); color: var(--accent); } .rb.del:hover { border-color: var(--err); color: var(--err); }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); background: #0b0c0e; color: #e8eaed; border: 1px solid #3a3f46; padding: 5px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; z-index: 60; pointer-events: none; }
   td .more { width: 32px; height: 32px; padding: 0; background: #2c3138; color: var(--text); opacity: .35; } tr:hover .more, .more:focus-visible, .dd.open .more { opacity: 1; }
   input.sw { appearance: none; -webkit-appearance: none; width: 40px; height: 22px; border-radius: 999px; background: #3a3f46; position: relative; cursor: pointer; margin: 0; vertical-align: middle; }
   input.sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .12s; } input.sw:checked { background: var(--accent); } input.sw:checked::after { left: 20px; }
@@ -117,7 +119,7 @@
     #inTable thead { display: none; } #inTable, #inTable tbody { display: block; border: 0; background: none; }
     #inRows tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
     #inRows td { padding: 0; border: 0; background: none !important; min-width: 0; } #inRows td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #inRows td:nth-child(1) { grid-area: 1 / 1; align-self: center; } #inRows td:nth-child(2) { grid-area: 1 / 2 / 2 / 6; } #inRows td:nth-child(12) { grid-area: 1 / 6; justify-self: end; }
+    #inRows td:nth-child(1) { grid-area: 1 / 1; align-self: center; } #inRows td:nth-child(2) { grid-area: 1 / 2 / 2 / 7; } #inRows td:nth-child(12) { grid-area: 5 / 1 / 6 / 7; justify-self: end; }
     #inRows td:nth-child(2) input { font-weight: 700; font-size: 16px; }
     #inRows td:nth-child(3) { grid-area: 2 / 1 / 3 / 5; } #inRows td:nth-child(5) { grid-area: 2 / 5 / 3 / 7; text-align: left !important; }
     #inRows td:nth-child(6) { grid-area: 3 / 1 / 4 / 3; } #inRows td:nth-child(7) { grid-area: 3 / 3; } #inRows td:nth-child(8) { grid-area: 3 / 4; } #inRows td:nth-child(9) { grid-area: 3 / 5; } #inRows td:nth-child(10) { grid-area: 3 / 6; }
@@ -248,7 +250,7 @@
       </thead>
       <tbody id="inRows"></tbody>
     </table></div>
-    <div class="foot"><button class="ghost small add" id="inAdd">+ Ingresso</button><span class="note keys">Invio: stessa colonna, riga sotto · Ctrl+D: riga sotto con i numeri successivi · ⋯ per spostare, duplicare, eliminare</span></div>
+    <div class="foot"><button class="ghost small add" id="inAdd">+ Ingresso</button><span class="note keys">Invio: riga sotto · Ctrl+D riempi sotto · Alt+↑/↓ sposta · Ctrl+Shift+D duplica · Ctrl+Shift+Canc elimina — passa sui pulsanti per vedere cosa fanno</span></div>
     <div class="hide" id="inWarn"></div>
   </section>
 
@@ -525,19 +527,29 @@ const sbStyle = (v) => { const k = D.sb.findIndex(s => s.name === v); if (k < 0)
 // ricerca
 function applyFilter() { const q = $('qIn').value.trim().toLowerCase(); [...$('inRows').children].forEach((tr, i) => { const r = D.ins[i]; tr.style.display = !q || [r.src, r.mic, r.notes, r.sb].some(v => String(v || '').toLowerCase().includes(q)) ? '' : 'none'; }); }
 $('qIn').addEventListener('input', applyFilter);
-// tastiera nella tabella ingressi: Invio = stessa colonna riga sotto, Ctrl+D = riempi la riga sotto
-$('inRows').addEventListener('keydown', e => {
-  const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.k) return; const i = [...$('inRows').children].indexOf(tr), k = el.dataset.k;
-  const focusAt = (j) => { const row = $('inRows').children[j]; const f = row && row.querySelector(`[data-k="${k}"]`); if (f) { f.focus(); f.select && f.select(); } };
-  if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); if (i === D.ins.length - 1) { const r = newIn(); fillFrom(D.ins[i], r); D.ins.push(r); save(); renderIns(); renderMat(); } focusAt(i + 1); }
-  if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D')) { e.preventDefault(); if (!D.ins[i + 1]) D.ins.push(newIn()); fillFrom(D.ins[i], D.ins[i + 1]); save(); renderIns(); renderMat(); focusAt(i + 1); }
-});
+// tastiera nelle tabelle: Invio = stessa colonna riga sotto; scorciatoie per i comandi di riga (le stesse dei pulsanti)
+function rowKeys(tb, list, rerender) {
+  $(tb).addEventListener('keydown', e => {
+    const el = e.target, tr = el.closest('tr'); if (!tr || !el.dataset.k) return; const i = [...$(tb).children].indexOf(tr), k = el.dataset.k, L = list();
+    const focusAt = (j) => { const row = $(tb).children[j]; const f = row && row.querySelector(`[data-k="${k}"]`); if (f) { f.focus(); f.select && f.select(); } };
+    const act = (a) => { e.preventDefault(); const b = tr.querySelector(`[data-a="${a}"]`); if (b) b.click(); };
+    if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); if (i === L.length - 1) { const b = tr.querySelector('[data-a=fill]'); if (b) b.click(); } focusAt(i + 1); return; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'D' || e.key === 'd')) { act('dup'); focusAt(i + 1); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'd' || e.key === 'D')) { act('fill'); focusAt(i + 1); return; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'Delete' || e.key === 'Backspace')) { act('del'); focusAt(Math.min(i, L.length - 1)); return; }
+    if (e.altKey && e.key === 'ArrowUp' && i > 0) { act('up'); focusAt(i - 1); return; }
+    if (e.altKey && e.key === 'ArrowDown' && i < L.length - 1) { act('down'); focusAt(i + 1); }
+  });
+}
+rowKeys('inRows', () => D.ins); rowKeys('outRows', () => D.outs);
 
 // ---------- tabelle ----------
 const td = (inner, cls = '', l = '') => `<td class="${cls}"${l ? ` data-l="${l}"` : ''}>${inner}</td>`;
 const inp = (k, v, cls = '', extra = '') => `<input type="text" data-k="${k}" value="${esc(v)}" class="${cls}" ${extra}>`;
 const sbSel = (v) => `<select data-k="sb" class="sbc" style="${sbStyle(v)}"><option value=""></option>${D.sb.map(s => `<option ${s.name === v ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`;
-const CTL = (fill) => `<td class="ctl"><div class="dd"><button class="more" data-dd aria-label="Azioni della riga">⋯</button><div class="menu right">${fill ? '<button data-a="fill">↧ Riempi la riga sotto (numeri successivi)</button>' : ''}<button data-a="up">↑ Sposta su</button><button data-a="down">↓ Sposta giù</button><button data-a="dup">⧉ Duplica</button><hr><button data-a="del" class="danger-t">✕ Elimina</button></div></div></td>`;
+const KEYS = { fill: 'Ctrl+D', up: 'Alt+↑', down: 'Alt+↓', dup: 'Ctrl+Shift+D', del: 'Ctrl+Shift+Canc' };
+const cb = (a, ico, tip, cls = '') => `<button class="ghost rb ${cls}" data-a="${a}" data-tip="${tip} · ${KEYS[a]}" aria-label="${tip} (${KEYS[a]})">${ico}</button>`;
+const CTL = (fill) => `<td class="ctl">${fill ? cb('fill', '↧', 'Riempi la riga sotto con i numeri successivi', 'fill') : ''}${cb('up', '↑', 'Sposta su')}${cb('down', '↓', 'Sposta giù')}${cb('dup', '⧉', 'Duplica la riga')}${cb('del', '✕', 'Elimina la riga', 'del')}</td>`;
 
 function bindRow(tr, obj, list, i, rerender) {
   tr.querySelectorAll('[data-k]').forEach(el => {
