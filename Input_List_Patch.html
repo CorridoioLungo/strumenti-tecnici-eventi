@@ -287,6 +287,7 @@
 </dialog>
 <div id="msg" class="toast" role="status"></div>
 </main>
+<datalist id="sbModels"></datalist>
 <div id="printArea"></div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -572,6 +573,23 @@ function bindRow(tr, obj, list, i, rerender) {
   }));
 }
 
+// ingressi e uscite di serie dei modelli più comuni (i modulari dipendono dalle schede montate)
+const MOD = 'modulare: dipende dalle schede montate';
+const SB_MODELS = { // [marca, ingressi, uscite, nota]
+  'DX168': ['Allen & Heath', 16, 8], 'DX164-W': ['Allen & Heath', 16, 4], 'DX32': ['Allen & Heath', 32, 0, MOD], 'GX4816': ['Allen & Heath', 48, 16], 'DT168': ['Allen & Heath', 16, 8], 'DT164-W': ['Allen & Heath', 16, 4],
+  'DM64': ['Allen & Heath', 64, 32], 'DM48': ['Allen & Heath', 48, 24], 'DM32': ['Allen & Heath', 32, 16], 'DM0': ['Allen & Heath', 0, 0], 'CDM64': ['Allen & Heath', 64, 32], 'CDM48': ['Allen & Heath', 48, 24], 'CDM32': ['Allen & Heath', 32, 16],
+  'AB168': ['Allen & Heath', 16, 8], 'AR2412': ['Allen & Heath', 24, 12], 'AR84': ['Allen & Heath', 8, 4], 'AB1608': ['Allen & Heath', 16, 8],
+  'SD-Rack': ['DiGiCo', 56, 56, MOD], 'SD-MiniRack': ['DiGiCo', 32, 16], 'D2-Rack': ['DiGiCo', 48, 16, MOD], 'D-Rack': ['DiGiCo', 32, 8], 'MQ-Rack': ['DiGiCo', 48, 16, MOD],
+  'Stage 16': ['Avid', 16, 8], 'Stage 32': ['Avid', 24, 8, 'più 8 AES'], 'Stage 64': ['Avid', 64, 32, MOD], 'Local 16': ['Avid', 16, 8],
+  'Rio3224-D2': ['Yamaha', 32, 16, 'più 4 AES'], 'Rio1608-D2': ['Yamaha', 16, 8], 'Rio3224-D': ['Yamaha', 32, 16, 'più 4 AES'], 'Rio1608-D': ['Yamaha', 16, 8], 'Tio1608-D': ['Yamaha', 16, 8], 'Ri8-D': ['Yamaha', 8, 0], 'Ro8-D': ['Yamaha', 0, 8], 'RPio622': ['Yamaha', 0, 0, MOD],
+  'DL16': ['Midas', 16, 8], 'DL32': ['Midas', 32, 16], 'DL251': ['Midas', 48, 16], 'DL231': ['Midas', 24, 16], 'DL151': ['Midas', 24, 0], 'DL152': ['Midas', 0, 24], 'DL153': ['Midas', 0, 48],
+  'S16': ['Behringer', 16, 8], 'S32': ['Behringer', 32, 16], 'SD16': ['Behringer', 16, 8], 'SD8': ['Behringer', 8, 8],
+  'Mini Stagebox 16': ['Soundcraft', 16, 8], 'Mini Stagebox 32': ['Soundcraft', 32, 16], 'Compact Stagebox': ['Soundcraft', 32, 16], 'Vi Stagebox': ['Soundcraft', 64, 32, MOD],
+  'ML32:32': ['SSL', 32, 32], 'SB32.24': ['SSL', 32, 24], 'SB16.12': ['SSL', 16, 12], 'SB8.8': ['SSL', 8, 8], 'SB i16': ['SSL', 16, 8], 'A16.D16': ['SSL', 16, 16],
+  'Split analogico': ['Altro', 0, 0, 'scrivi tu ingressi e uscite'] };
+
+const sbKnown = (m) => { const q = String(m || '').trim().toLowerCase().replace(/\s+locale$/, ''), k = Object.keys(SB_MODELS).find(x => x.toLowerCase() === q); return k && k !== 'Split analogico' ? [k, SB_MODELS[k][1], SB_MODELS[k][2], SB_MODELS[k][3], SB_MODELS[k][0]] : null; };
+$('sbModels').innerHTML = Object.entries(SB_MODELS).map(([k, [b, i, o]]) => `<option value="${esc(k)}" label="${esc(b)} · ${i} in / ${o} out"></option>`).join('');
 function renderSb() {
   $('sbRows').innerHTML = '';
   D.sb.forEach((s, i) => {
@@ -581,13 +599,14 @@ function renderSb() {
     tr.querySelectorAll('[data-k]').forEach(el => el.addEventListener('change', () => {
       const k = el.dataset.k, old = s.name;
       if (k === 'name') { s.name = el.value.trim() || old; D.ins.forEach(r => { if (r.sb === old) r.sb = s.name; }); D.outs.forEach(r => { if (r.sb === old) r.sb = s.name; }); }
-      else if (k === 'model') s.model = el.value;
+      else if (k === 'model') { s.model = el.value; const m = sbKnown(el.value); if (m) { s.ins = m[1]; s.outs = m[2]; tr.querySelector('[data-k=ins]').value = s.ins; tr.querySelector('[data-k=outs]').value = s.outs; $('msg').textContent = `${m[4]} ${m[0]}: ${m[1]} ingressi e ${m[2]} uscite${m[3] ? ' (' + m[3] + ': controlla)' : ''}.`; } }
       else s[k] = +el.value || 0;
       save();
       // ridisegna solo le tabelle che usano i nomi degli stagebox: il campo dello stagebox resta dov'è
       if (k === 'name') keepFocus(() => { renderIns(); renderOuts(); }); else checkAll();
     }));
     tr.querySelector('[data-a]').addEventListener('click', () => { D.sb.splice(i, 1); save(); renderAll(); });
+    tr.querySelector('[data-k=model]').addEventListener('input', e => { if (sbKnown(e.target.value)) e.target.dispatchEvent(new Event('change')); }); // scelto dall'elenco: subito
     $('sbRows').appendChild(tr);
   });
 }
@@ -957,6 +976,6 @@ loadShow(); renderAll(); setTab(TAB || (D.ins.length ? 'in' : 'ev'));
 </script>
 <datalist id="stands"><option>Alta</option><option>Bassa</option><option>Clip</option><option>Da tavolo</option><option>Nessuna</option></datalist>
 <datalist id="outTypes"><option>Wedge</option><option>In-ear stereo</option><option>In-ear mono</option><option>Sidefill</option><option>Drum fill</option><option>PA L/R</option><option>Sub</option><option>Front fill</option><option>Ritardo</option><option>Registrazione</option><option>Streaming</option></datalist>
-<datalist id="sbModels"><option>DX168</option><option>DX32</option><option>DX164-W</option><option>DM64 locale</option><option>DT168</option><option>SD-Rack</option><option>SD-MiniRack</option><option>D2-Rack</option><option>Split analogico</option></datalist>
+
 </body>
 </html>
