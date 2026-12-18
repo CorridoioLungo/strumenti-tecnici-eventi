@@ -54,3 +54,7 @@ Requisiti:
 - il **Convertitore per Resolume Arena** va usato con **Chrome o Edge su computer**.
 
 I calcoli (carichi, ritardi, coperture RF, livelli) sono stime per preparare il lavoro: non sostituiscono le verifiche di un tecnico abilitato, i calcoli strutturali firmati o gli strumenti di misura certificati.
+
+## Privacy
+
+Gli strumenti funzionano nel browser e non raccolgono dati personali: leggi l'[informativa sulla privacy](privacy.html).
